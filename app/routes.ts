@@ -21,9 +21,24 @@ const publicRoutes = [
   route("register", "routes/public/register.tsx"),
 ]
 
+const customerRoutes = [
+  route("cart", "routes/customer/cart.tsx"),
+  route("checkout", "routes/customer/checkout.tsx"),
+  route("payment", "routes/customer/payment.tsx"),
+  route("payment/success", "routes/customer/payment-success.tsx"),
+  route("payment/failed", "routes/customer/payment-failed.tsx"),
+  route("payment/pending", "routes/customer/payment-pending.tsx"),
+  route("order/:orderId", "routes/customer/order-confirmation.tsx"),
+  route("wishlist", "routes/customer/wishlist.tsx"),
+  route("account", "routes/customer/account.tsx"),
+  route("account/orders", "routes/customer/orders.tsx"),
+  route("account/orders/:id", "routes/customer/order-details.tsx"),
+]
+
 export default [
   layout("routes/layouts/store-layout.tsx", [
     ...publicRoutes,
+    ...customerRoutes,
     route("*", "routes/public/not-found.tsx"),
   ]),
 ] satisfies RouteConfig
