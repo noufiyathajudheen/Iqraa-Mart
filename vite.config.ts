@@ -5,4 +5,12 @@ import { defineConfig } from "vite"
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [tailwindcss(), reactRouter()],
+  optimizeDeps: {
+    include: [
+      "@base-ui/react/**",
+      "lucide-react",
+      "class-variance-authority",
+      "cn",
+    ],
+  },
 })
