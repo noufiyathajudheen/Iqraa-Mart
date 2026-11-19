@@ -79,4 +79,5 @@ export default [
   ]),
   layout("routes/layouts/vendor-layout.tsx", vendorRoutes),
   layout("routes/layouts/admin-layout.tsx", adminRoutes),
+  route("demo-role", "routes/demo-role.tsx"),
 ] satisfies RouteConfig
