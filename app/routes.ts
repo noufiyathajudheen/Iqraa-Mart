@@ -51,6 +51,26 @@ const vendorRoutes = [
   route("vendor/store", "routes/vendor/store-profile.tsx"),
 ]
 
+const adminRoutes = [
+  route("admin/dashboard", "routes/admin/dashboard.tsx"),
+  route("admin/users", "routes/admin/users.tsx"),
+  route("admin/vendors", "routes/admin/vendors.tsx"),
+  route("admin/vendors/new", "routes/admin/vendor-new.tsx"),
+  route("admin/products", "routes/admin/products.tsx"),
+  route("admin/products/:productId/edit", "routes/admin/product-edit.tsx"),
+  route("admin/orders", "routes/admin/orders.tsx"),
+  route("admin/orders/:orderId", "routes/admin/order-details.tsx"),
+  route("admin/commission", "routes/admin/commission.tsx"),
+  route("admin/refunds", "routes/admin/refunds.tsx"),
+  route("admin/payouts", "routes/admin/payouts.tsx"),
+  route("admin/reports", "routes/admin/reports.tsx"),
+  route("admin/banners", "routes/admin/banners.tsx"),
+  route("admin/banners/new", "routes/admin/banner-new.tsx"),
+  route("admin/banners/:bannerId/edit", "routes/admin/banner-edit.tsx"),
+  route("admin/settings", "routes/admin/settings.tsx"),
+  route("admin/notifications", "routes/admin/notifications.tsx"),
+]
+
 export default [
   layout("routes/layouts/store-layout.tsx", [
     ...publicRoutes,
@@ -58,4 +78,5 @@ export default [
     route("*", "routes/public/not-found.tsx"),
   ]),
   layout("routes/layouts/vendor-layout.tsx", vendorRoutes),
+  layout("routes/layouts/admin-layout.tsx", adminRoutes),
 ] satisfies RouteConfig
