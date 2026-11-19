@@ -35,10 +35,27 @@ const customerRoutes = [
   route("account/orders/:id", "routes/customer/order-details.tsx"),
 ]
 
+const vendorRoutes = [
+  route("vendor/dashboard", "routes/vendor/dashboard.tsx"),
+  route("vendor/products", "routes/vendor/products.tsx"),
+  route("vendor/products/new", "routes/vendor/product-new.tsx"),
+  route("vendor/products/:productId/edit", "routes/vendor/product-edit.tsx"),
+  route("vendor/inventory", "routes/vendor/inventory.tsx"),
+  route("vendor/orders", "routes/vendor/orders.tsx"),
+  route("vendor/orders/:orderId", "routes/vendor/order-details.tsx"),
+  route("vendor/earnings", "routes/vendor/earnings.tsx"),
+  route("vendor/commission", "routes/vendor/commission.tsx"),
+  route("vendor/payouts", "routes/vendor/payouts.tsx"),
+  route("vendor/reviews", "routes/vendor/reviews.tsx"),
+  route("vendor/settings", "routes/vendor/settings.tsx"),
+  route("vendor/store", "routes/vendor/store-profile.tsx"),
+]
+
 export default [
   layout("routes/layouts/store-layout.tsx", [
     ...publicRoutes,
     ...customerRoutes,
     route("*", "routes/public/not-found.tsx"),
   ]),
+  layout("routes/layouts/vendor-layout.tsx", vendorRoutes),
 ] satisfies RouteConfig
