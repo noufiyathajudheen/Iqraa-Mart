@@ -8,3 +8,10 @@ build
 
 # typescript
 *.tsbuildinfo
+
+# Local tools and notes
+.claude/
+.impeccable/
+CLAUDE.md
+PRODUCT.md
+skills-lock.json
