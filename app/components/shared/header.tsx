@@ -93,7 +93,7 @@ const roleLinkByRole = {
 }
 
 const actionStyle =
-  "relative inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md text-sm text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-muted aria-expanded:bg-muted md:px-2.5 pointer-fine:hover:bg-muted"
+  "relative inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md text-sm text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-secondary-foreground/10 aria-expanded:bg-secondary-foreground/10 md:px-2.5 pointer-fine:hover:bg-secondary-foreground/10"
 
 const navTextStyle =
   "relative flex h-11 shrink-0 cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
@@ -195,12 +195,12 @@ function SearchBar() {
     <Form
       action="/search"
       role="search"
-      className="order-last flex h-11 w-full min-w-0 overflow-hidden rounded-md border border-input bg-card transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 md:order-none md:w-auto md:max-w-2xl md:flex-1"
+      className="order-last flex h-11 w-full min-w-0 items-center rounded-md border border-secondary-foreground/15 bg-card pr-1 transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 md:order-none md:w-auto md:max-w-2xl md:flex-1"
     >
       <Select name="in" defaultValue="all" items={searchOptions}>
         <SelectTrigger
           aria-label="Search in"
-          className="hidden w-36 shrink-0 rounded-none border-0 border-r bg-muted text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[size=default]:h-full lg:flex"
+          className="ml-1 hidden shrink-0 gap-1 rounded-sm border-0 bg-transparent px-2.5 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[size=default]:h-9 lg:flex"
         >
           <SelectValue />
         </SelectTrigger>
@@ -216,6 +216,7 @@ function SearchBar() {
           ))}
         </SelectContent>
       </Select>
+      <span aria-hidden="true" className="hidden h-5 w-px bg-border lg:block" />
       <Input
         type="search"
         name="q"
@@ -226,9 +227,9 @@ function SearchBar() {
       <Button
         type="submit"
         aria-label="Search"
-        className="h-full w-12 shrink-0 rounded-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-inset"
+        className="size-9 shrink-0 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card"
       >
-        <SearchIcon className="size-5" />
+        <SearchIcon className="size-4.5" />
       </Button>
     </Form>
   )
@@ -254,7 +255,7 @@ function AccountMenu({ demoRole }: AccountMenuProps) {
       >
         <UserIcon className="size-5 md:hidden" />
         <span className="hidden flex-col items-start leading-tight md:flex">
-          <span className="text-xs text-muted-foreground">Sign in</span>
+          <span className="text-xs text-secondary-foreground">Sign in</span>
           <span className="font-medium">Account</span>
         </span>
       </DropdownMenuTrigger>
@@ -386,7 +387,7 @@ function CategoryMenu() {
 
 function MainNav() {
   return (
-    <div className="border-b bg-background text-foreground">
+    <div className="bg-secondary text-foreground">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 md:px-4">
         <NavigationMenu
           aria-label="Main"
@@ -428,7 +429,7 @@ export function Header({
 }: HeaderProps) {
   return (
     <>
-      <header className="sticky top-0 z-40 border-b bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b border-secondary-foreground/10 bg-secondary text-foreground">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-1 px-4 pt-1 pb-3 md:h-16 md:flex-nowrap md:gap-x-6 md:py-0">
           <div className="-ml-2.5 flex flex-1 items-center gap-1 md:ml-0 md:flex-none">
             <MobileMenu />

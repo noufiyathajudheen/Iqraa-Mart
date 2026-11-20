@@ -137,7 +137,7 @@ A soft green-tinted neutral ground with one green voice for action, one amber vo
 
 ### Primary
 - **Ledger Green** (`ledger-green`): primary buttons (Add to cart, Checkout, Place order), links, the active category rule and active text, completed checkout steps, the cart count dot, focus rings, text selection, and a saving line on a receipt. In dark mode it lifts to a brighter mint so it holds contrast on ink.
-- **Pale Mint** (`pale-mint`): secondary buttons and quiet code-like chips; text on it uses its own deeper green foreground.
+- **Pale Mint** (`pale-mint`): secondary buttons, quiet code-like chips, and the page chrome: the whole header (top bar and category nav) and the footer. Text on it uses ink or its own deeper green foreground, never grey. In dark mode it becomes a deep green band.
 
 ### Secondary
 - **Offer Amber** (`offer-amber`): "% off" tags on product images, star ratings, the deal dot in the category nav. Always paired with dark ink text, never white. Amber holds the same value in both modes.
@@ -245,11 +245,11 @@ Plain and firm: a solid green block for the main action, quiet outlines and fill
 - **Error / Disabled:** red border with a 2px red ring at 20 percent; disabled is 50 percent opacity with a not-allowed cursor.
 
 ### Navigation
-- **Store header:** sticky, paper background, hairline foot. Icon actions are 44px squares with 4px corners and a wash fill on hover.
-- **Category nav:** 44px row of 14px links. Hover and current page draw a 2px green underline that grows from the left in 300ms; the current page also turns green and weight 500. Deals carries a small amber dot.
+- **Store header:** sticky, pale mint background with a faint deep-green foot line; the white search field sits on it as one piece: a faint deep-green edge, a borderless "All" scope menu behind a short hairline divider (desktop only), and a 36px green search button inset 4px from the right edge. Icon actions are 44px squares with 4px corners and a 10 percent deep-green fill on hover.
+- **Category nav:** 44px pale mint row of 14px links, continuing the header band. Hover and current page draw a 2px green underline that grows from the left in 300ms; the current page also turns green and weight 500. Deals carries a small amber dot.
 - **Mobile:** a full-width left sheet with 56px hairline-divided rows.
 - **Dashboard sidebar:** flat sidebar paper, 12px uppercase group labels, active item filled with sidebar-active, weight 600, its icon in green.
-- **Footer:** columns headed by the label style; links are 80 percent ink and turn green on hover.
+- **Footer:** a pale mint band with no top rule. Column headings in the label style and supporting text use the deep green foreground; links are 80 percent ink and turn green on hover.
 
 ### Page Header
 The page title (headline style) with an optional muted description on the left and actions on the right. No rule beneath; the content below is separated by space. On phones the actions stack under the title.

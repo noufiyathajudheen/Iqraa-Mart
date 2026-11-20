@@ -28,7 +28,7 @@ type FooterColumnProps = {
 function FooterColumn({ title, links }: FooterColumnProps) {
   return (
     <div>
-      <h2 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <h2 className="mb-3 text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
         {title}
       </h2>
       <ul>
@@ -58,11 +58,11 @@ export function Footer({ demoRole }: { demoRole: UserRole }) {
   }
 
   return (
-    <footer className="border-t bg-background text-foreground">
+    <footer className="bg-secondary text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 md:grid-cols-[2fr_3fr] md:py-14">
         <div>
           <Logo />
-          <p className="mt-3 max-w-xs text-sm text-balance text-muted-foreground">
+          <p className="mt-3 max-w-xs text-sm text-balance text-secondary-foreground">
             Many independent shops, one place to buy.
           </p>
         </div>
@@ -77,8 +77,8 @@ export function Footer({ demoRole }: { demoRole: UserRole }) {
         </nav>
       </div>
 
-      <div className="border-t">
-        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 text-xs text-muted-foreground md:flex-row md:justify-between">
+      <div className="border-t border-secondary-foreground/15">
+        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 text-xs text-secondary-foreground md:flex-row md:justify-between">
           <p>© {currentYear} Iqraa Mart</p>
           <p>Demo store. Products, shops and prices are sample data.</p>
         </div>
