@@ -74,18 +74,20 @@ function ShopHeader({ shop }: ShopHeaderProps) {
   const initial = shop.name.charAt(0).toUpperCase()
 
   return (
-    <section className="mt-4 flex flex-col gap-4 rounded-xl border bg-card p-5 text-card-foreground sm:flex-row sm:items-center sm:gap-6 md:p-6">
+    <section className="dark mt-4 flex flex-col gap-4 rounded-lg border bg-background p-5 text-foreground sm:flex-row sm:items-center sm:gap-6 md:p-8">
       <div
         aria-hidden="true"
-        className="flex size-16 shrink-0 items-center justify-center rounded-xl bg-primary text-2xl font-semibold text-primary-foreground md:size-20 md:text-3xl"
+        className="flex size-16 shrink-0 items-center justify-center rounded-md bg-primary text-2xl font-semibold text-primary-foreground md:size-20 md:text-3xl"
       >
         {initial}
       </div>
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance md:text-3xl">
+        <h1 className="text-2xl font-semibold tracking-tight text-balance md:text-4xl">
           {shop.name}
         </h1>
-        <p className="mt-1 text-muted-foreground">{shop.description}</p>
+        <p className="mt-1.5 max-w-2xl text-muted-foreground">
+          {shop.description}
+        </p>
         <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <div>
             <dt className="sr-only">Rating</dt>
@@ -127,7 +129,7 @@ function ShopHeader({ shop }: ShopHeaderProps) {
 
 function EmptyShop() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No products yet</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         This shop hasn't listed anything. Check back soon.
@@ -165,7 +167,7 @@ export default function ShopDetails({ loaderData }: Route.ComponentProps) {
 
       <ShopHeader shop={shop} />
 
-      <h2 className="mt-8 mb-4 text-xl font-semibold tracking-tight md:mt-10 md:mb-6">
+      <h2 className="mt-10 mb-6 text-xl font-semibold tracking-tight md:mt-14">
         Products from {shop.name}
       </h2>
       {shop.productCount === 0 ? (

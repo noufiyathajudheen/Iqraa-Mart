@@ -12,6 +12,7 @@ import {
 import { requireDemoRole } from "~/lib/session.server"
 import type { Product } from "~/lib/types"
 import type { Route } from "./+types/product-new"
+import { PageHeader } from "~/components/shared/page-header"
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireDemoRole(request, "vendor")
@@ -76,12 +77,11 @@ export default function NewProduct({ actionData }: Route.ComponentProps) {
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         Back to products
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
-        Add product
-      </h1>
-      <p className="mt-1 mb-6 text-muted-foreground">
-        New products show in your store as soon as you save them.
-      </p>
+      <PageHeader
+        title="Add product"
+        description="New products show in your store as soon as you save them."
+        className="mt-2 mb-6"
+      />
       <ProductForm
         title="Product details"
         values={values}

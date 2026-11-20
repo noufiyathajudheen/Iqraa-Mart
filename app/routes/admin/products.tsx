@@ -53,6 +53,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { Product, ProductStatus } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/products"
+import { PageHeader } from "~/components/shared/page-header"
 
 const productsPerPage = 10
 
@@ -498,7 +499,7 @@ function ProductTableRow({ product }: { product: ProductRow }) {
 
 function ProductTable({ productRows }: { productRows: ProductRow[] }) {
   return (
-    <div className="rounded-xl border bg-card text-card-foreground">
+    <div className="rounded-lg border bg-card text-card-foreground">
       <Table>
         <TableHeader>
           <TableRow>
@@ -708,7 +709,7 @@ function SelectedProductDialog({
 
 function NoMatchingProducts() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No products match your search</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Try a different name or remove a filter.
@@ -725,7 +726,7 @@ function NoMatchingProducts() {
 
 function NoProductsYet() {
   return (
-    <div className="mt-6 rounded-xl border border-dashed p-8 text-center">
+    <div className="mt-6 border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No products yet</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         When shops add products, they will show up here for review.
@@ -756,17 +757,15 @@ export default function AdminProducts({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Products
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Review new products and decide what shoppers can see.
-      </p>
+      <PageHeader
+        title="Products"
+        description="Review new products and decide what shoppers can see."
+      />
 
       {savedMessage && (
         <p
           role="status"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           {savedMessage}

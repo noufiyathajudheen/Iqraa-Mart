@@ -50,6 +50,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { OrderStatus } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/dashboard"
+import { PageHeader } from "~/components/shared/page-header"
 
 type MonthBar = {
   month: string
@@ -203,12 +204,10 @@ function AttentionRow({ item }: { item: AttentionItem }) {
   if (item.count === 0) {
     return (
       <li className="flex items-center gap-3 py-3">
-        <span
+        <CheckCircle2Icon
           aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-        >
-          <CheckCircle2Icon className="size-5" />
-        </span>
+          className="mx-2 size-5 shrink-0 text-primary"
+        />
         <p className="text-sm text-muted-foreground">{item.clearText}</p>
       </li>
     )
@@ -216,15 +215,12 @@ function AttentionRow({ item }: { item: AttentionItem }) {
 
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
-      <span
-        aria-hidden="true"
-        className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-accent-foreground"
-      >
-        <Icon className="size-5" />
+      <span className="w-9 shrink-0 text-center text-2xl font-semibold tracking-tight tabular-nums">
+        {formatCount(item.count)}
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium">
-          <span className="tabular-nums">{formatCount(item.count)}</span>{" "}
+        <p className="flex items-center gap-1.5 text-sm font-medium">
+          <Icon aria-hidden="true" className="size-4 text-muted-foreground" />
           {item.title}
         </p>
         <p className="text-sm text-muted-foreground">{item.detail}</p>
@@ -338,7 +334,7 @@ function RecentOrders({ recentOrders }: { recentOrders: RecentOrder[] }) {
       </CardHeader>
       <CardContent>
         {recentOrders.length === 0 ? (
-          <p className="rounded-lg bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
+          <p className="rounded-md bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
             No orders yet. New orders will show up here.
           </p>
         ) : (
@@ -395,7 +391,9 @@ function SalesFigure({
 }) {
   return (
     <div className="py-3 sm:px-5 sm:py-0 sm:first:pl-0">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dt className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        {label}
+      </dt>
       <dd className="mt-1 text-xl font-semibold tracking-tight tabular-nums">
         {value}
       </dd>
@@ -561,7 +559,7 @@ function CategorySales({ categoryBars }: { categoryBars: CategoryBar[] }) {
       </CardHeader>
       <CardContent>
         {categoryBars.length === 0 ? (
-          <p className="rounded-lg bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
+          <p className="rounded-md bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
             No category sales yet.
           </p>
         ) : (
@@ -596,12 +594,10 @@ export default function AdminDashboard({ loaderData }: Route.ComponentProps) {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 md:py-8">
       <div className="mb-2">
-        <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-          Dashboard
-        </h1>
-        <p className="mt-1 text-muted-foreground">
-          What needs your attention, and how the marketplace is selling.
-        </p>
+        <PageHeader
+          title="Dashboard"
+          description="What needs your attention, and how the marketplace is selling."
+        />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-7">

@@ -17,6 +17,7 @@ import { requireVendor } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/earnings"
+import { PageHeader } from "~/components/shared/page-header"
 
 type MonthRow = {
   month: string
@@ -95,14 +96,12 @@ export default function VendorEarnings({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Earnings
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        {`What you've sold and what you keep after the ${loaderData.commissionRate}% commission. Sample figures for the demo.`}
-      </p>
+      <PageHeader
+        title="Earnings"
+        description={`What you've sold and what you keep after the ${loaderData.commissionRate}% commission. Sample figures for the demo.`}
+      />
 
-      <dl className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <dl className="mt-6 grid gap-x-6 sm:grid-cols-2 lg:grid-cols-4">
         <SummaryCard
           label="Total sales"
           value={formatPrice(loaderData.totalSales)}
@@ -128,7 +127,7 @@ export default function VendorEarnings({ loaderData }: Route.ComponentProps) {
       <section aria-labelledby="monthly-heading" className="mt-8">
         <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="monthly-heading" className="text-lg font-semibold">
+            <h2 id="monthly-heading" className="text-base font-semibold">
               Monthly breakdown
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -159,7 +158,7 @@ export default function VendorEarnings({ loaderData }: Route.ComponentProps) {
         </div>
 
         {latestMonth ? (
-          <div className="rounded-xl border bg-card text-card-foreground">
+          <div className="rounded-lg border bg-card text-card-foreground">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -228,7 +227,7 @@ export default function VendorEarnings({ loaderData }: Route.ComponentProps) {
             </Table>
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed p-8 text-center">
+          <div className="border border-dashed px-6 py-12 text-center">
             <h3 className="text-lg font-medium">No sales yet</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Your monthly earnings will show here after your first sale.

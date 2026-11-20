@@ -6,6 +6,7 @@ import { categoryList } from "~/lib/mock-data/categories"
 import { vendorList } from "~/lib/mock-data/vendors"
 import { getProductListing } from "~/lib/products.server"
 import type { Route } from "./+types/search"
+import { PageHeader } from "~/components/shared/page-header"
 
 function findMatchingShops(searchText: string) {
   const activeVendors = vendorList.filter(
@@ -71,7 +72,7 @@ type ShopResult = {
 function ShopResults({ shops }: { shops: ShopResult[] }) {
   if (shops.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed p-8 text-center">
+      <div className="border border-dashed px-6 py-12 text-center">
         <h2 className="text-lg font-medium">No shops match your search</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Check the spelling or search for a product instead.
@@ -81,11 +82,11 @@ function ShopResults({ shops }: { shops: ShopResult[] }) {
   }
 
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {shops.map((shop) => (
         <li
           key={shop.id}
-          className="relative rounded-xl border bg-card p-4 text-card-foreground outline-offset-2 outline-ring has-[a:focus-visible]:outline-2"
+          className="relative rounded-lg border bg-card p-5 text-card-foreground outline-offset-4 outline-ring has-[a:focus-visible]:outline-2"
         >
           <h2 className="text-base font-medium">
             <Link
@@ -98,7 +99,7 @@ function ShopResults({ shops }: { shops: ShopResult[] }) {
           <p className="mt-1 text-sm text-muted-foreground">
             {shop.description}
           </p>
-          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1 tabular-nums">
               <StarIcon
                 aria-hidden="true"
@@ -135,10 +136,7 @@ export default function Search({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight break-words">
-        {title}
-      </h1>
-      <p className="mt-1 text-muted-foreground">{description}</p>
+      <PageHeader title={title} description={description} />
       <div className="mt-6 md:mt-8">
         {shops && <ShopResults shops={shops} />}
         {listing && (

@@ -28,6 +28,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { AdminNotification, NotificationType } from "~/lib/types"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/notifications"
+import { PageHeader } from "~/components/shared/page-header"
 
 const timeZone = "Asia/Kolkata"
 
@@ -279,7 +280,7 @@ function NotificationItem({ notification }: { notification: NotificationRow }) {
             {!notification.isRead && (
               <span
                 aria-hidden="true"
-                className="size-2 shrink-0 rounded-full bg-accent"
+                className="size-2 shrink-0 rounded-full bg-primary"
               />
             )}
             {notification.title}
@@ -315,7 +316,7 @@ function NotificationItem({ notification }: { notification: NotificationRow }) {
 function EmptyState({ isUnreadOnly }: { isUnreadOnly: boolean }) {
   if (isUnreadOnly) {
     return (
-      <div className="rounded-xl border border-dashed p-8 text-center">
+      <div className="border border-dashed px-6 py-12 text-center">
         <CheckCheckIcon
           aria-hidden="true"
           className="mx-auto size-8 text-muted-foreground"
@@ -328,7 +329,7 @@ function EmptyState({ isUnreadOnly }: { isUnreadOnly: boolean }) {
     )
   }
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No notifications of this type</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Choose a different type to see more.
@@ -345,7 +346,7 @@ function EmptyState({ isUnreadOnly }: { isUnreadOnly: boolean }) {
 
 function NoNotificationsYet() {
   return (
-    <div className="mt-6 rounded-xl border border-dashed p-8 text-center">
+    <div className="mt-6 border border-dashed px-6 py-12 text-center">
       <BellIcon
         aria-hidden="true"
         className="mx-auto size-8 text-muted-foreground"
@@ -375,15 +376,10 @@ export default function AdminNotifications({
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 md:py-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Notifications
-          </h1>
-          <p role="status" className="mt-1 text-muted-foreground">
-            {unreadText}
-          </p>
-        </div>
+      <PageHeader
+        title="Notifications"
+        description={<span role="status">{unreadText}</span>}
+      >
         <Form method="post" preventScrollReset>
           <input type="hidden" name="intent" value="read-all" />
           <Button
@@ -396,7 +392,7 @@ export default function AdminNotifications({
             {isMarkingAll ? "Saving..." : "Mark all as read"}
           </Button>
         </Form>
-      </div>
+      </PageHeader>
 
       {loaderData.allNotificationCount === 0 ? (
         <NoNotificationsYet />
@@ -429,7 +425,7 @@ export default function AdminNotifications({
                   >
                     {group.label}
                   </h2>
-                  <ul className="divide-y overflow-hidden rounded-xl border bg-card text-card-foreground">
+                  <ul className="divide-y overflow-hidden rounded-lg border bg-card text-card-foreground">
                     {group.notifications.map((notification) => (
                       <NotificationItem
                         key={notification.id}

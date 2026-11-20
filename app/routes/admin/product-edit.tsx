@@ -14,6 +14,7 @@ import { requireDemoRole } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/product-edit"
+import { PageHeader } from "~/components/shared/page-header"
 
 function findProduct(productId: string) {
   const product = productList.find((product) => product.id === productId)
@@ -79,12 +80,11 @@ export default function AdminEditProduct({
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         Back to products
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight break-words md:text-3xl">
-        Edit {loaderData.productName}
-      </h1>
-      <p className="mt-1 mb-6 text-muted-foreground">
-        Sold by {loaderData.shopName}. Changes apply to the store right away.
-      </p>
+      <PageHeader
+        title={`Edit ${loaderData.productName}`}
+        description={`Sold by ${loaderData.shopName}. Changes apply to the store right away.`}
+        className="mt-2 mb-6"
+      />
       <ProductForm
         title="Product details"
         values={values}

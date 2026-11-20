@@ -12,9 +12,9 @@ export function Price({ price, oldPrice, size }: PriceProps) {
       <span className="sr-only">Price</span>
       <span
         className={cn(
-          "font-semibold",
+          "font-semibold tracking-tight",
           size === "large" && "text-3xl lg:text-4xl",
-          size === "medium" && "text-xl",
+          size === "medium" && "text-lg",
           size === "small" && "text-sm"
         )}
       >

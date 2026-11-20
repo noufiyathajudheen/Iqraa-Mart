@@ -15,6 +15,7 @@ import { getProductListing } from "~/lib/products.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/category"
+import { PageHeader } from "~/components/shared/page-header"
 
 export function loader({ request, params }: Route.LoaderArgs) {
   const category = categoryList.find((item) => item.slug === params.slug)
@@ -59,10 +60,11 @@ export default function Category({ loaderData }: Route.ComponentProps) {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight">
-        {category.name}
-      </h1>
-      <p className="mt-1 text-muted-foreground">{category.description}</p>
+      <PageHeader
+        title={category.name}
+        description={category.description}
+        className="mt-4"
+      />
       <div className="mt-6 md:mt-8">
         <ProductListingView listing={listing} showCategoryFilter={false} />
       </div>

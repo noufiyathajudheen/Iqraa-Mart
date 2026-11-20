@@ -22,6 +22,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { Order, OrderItem, OrderStatus, PaymentStatus } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/orders"
+import { PageHeader } from "~/components/shared/page-header"
 
 const oneDayInMs = 24 * 60 * 60 * 1000
 
@@ -228,7 +229,7 @@ function OrderTableRow({ order }: { order: OrderRow }) {
 
 function OrderTable({ orderRows }: { orderRows: OrderRow[] }) {
   return (
-    <div className="rounded-xl border bg-card text-card-foreground">
+    <div className="rounded-lg border bg-card text-card-foreground">
       <Table>
         <TableHeader>
           <TableRow>
@@ -260,7 +261,7 @@ function OrderTable({ orderRows }: { orderRows: OrderRow[] }) {
 
 function NoOrdersYet() {
   return (
-    <div className="mt-6 rounded-xl border border-dashed p-8 text-center">
+    <div className="mt-6 border border-dashed px-6 py-12 text-center">
       <ReceiptTextIcon
         aria-hidden="true"
         className="mx-auto size-8 text-muted-foreground"
@@ -275,7 +276,7 @@ function NoOrdersYet() {
 
 function NoMatchingOrders() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No orders match your search</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Try a different order number or remove a filter.
@@ -306,12 +307,10 @@ export default function VendorOrders({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Orders
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Orders that include products from your store.
-      </p>
+      <PageHeader
+        title="Orders"
+        description="Orders that include products from your store."
+      />
 
       {loaderData.vendorOrderCount === 0 ? (
         <NoOrdersYet />

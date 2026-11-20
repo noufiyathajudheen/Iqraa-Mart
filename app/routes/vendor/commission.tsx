@@ -16,6 +16,7 @@ import { requireVendor } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/commission"
+import { PageHeader } from "~/components/shared/page-header"
 
 const exampleSale = 1000
 
@@ -54,14 +55,12 @@ export default function VendorCommission({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Commission
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        The marketplace fee taken from each sale. Sample figures for the demo.
-      </p>
+      <PageHeader
+        title="Commission"
+        description="The marketplace fee taken from each sale. Sample figures for the demo."
+      />
 
-      <dl className="mt-6 grid gap-3 sm:grid-cols-3">
+      <dl className="mt-6 grid gap-x-6 sm:grid-cols-3">
         <SummaryCard
           label="Your rate"
           value={`${rate}%`}
@@ -81,7 +80,7 @@ export default function VendorCommission({ loaderData }: Route.ComponentProps) {
 
       <section
         aria-labelledby="how-heading"
-        className="mt-6 rounded-xl border bg-secondary p-5 text-secondary-foreground"
+        className="mt-6 rounded-lg border bg-secondary p-5 text-secondary-foreground"
       >
         <h2 id="how-heading" className="text-base font-semibold">
           How commission works
@@ -105,14 +104,14 @@ export default function VendorCommission({ loaderData }: Route.ComponentProps) {
           Commission by order
         </h2>
         {rowCount === 0 ? (
-          <div className="rounded-xl border border-dashed p-8 text-center">
+          <div className="border border-dashed px-6 py-12 text-center">
             <h3 className="text-lg font-medium">No commission yet</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Each order you sell will show its fee here.
             </p>
           </div>
         ) : (
-          <div className="rounded-xl border bg-card text-card-foreground">
+          <div className="rounded-lg border bg-card text-card-foreground">
             <Table>
               <TableHeader>
                 <TableRow>

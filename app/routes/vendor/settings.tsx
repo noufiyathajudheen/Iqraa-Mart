@@ -26,6 +26,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { VendorSettings } from "~/lib/types"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/settings"
+import { PageHeader } from "~/components/shared/page-header"
 
 type FieldErrors = Record<string, string>
 
@@ -215,18 +216,15 @@ export default function VendorSettingsPage({
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Settings
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Choose how you hear about orders, how fast you ship and where your
-        payouts go.
-      </p>
+      <PageHeader
+        title="Settings"
+        description="Choose how you hear about orders, how fast you ship and where your payouts go."
+      />
 
       {loaderData.isSaved && !hasErrors && (
         <p
           role="status"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           Your settings have been saved.
@@ -235,7 +233,7 @@ export default function VendorSettingsPage({
       {hasErrors && (
         <p
           role="alert"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mt-6 flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
           Please fix the highlighted fields and save again.
@@ -245,7 +243,7 @@ export default function VendorSettingsPage({
       <Form
         method="post"
         noValidate
-        className="mt-6 flex flex-col gap-6 rounded-xl border bg-card p-5 text-card-foreground md:p-6"
+        className="mt-6 flex flex-col gap-6 rounded-lg border bg-card p-5 text-card-foreground md:p-6"
       >
         <fieldset className={sectionStyle}>
           <legend className="text-lg font-semibold">Email notifications</legend>

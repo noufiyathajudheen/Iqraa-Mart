@@ -16,6 +16,7 @@ import { requireVendor } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/payouts"
+import { PageHeader } from "~/components/shared/page-header"
 
 export async function loader({ request }: Route.LoaderArgs) {
   const vendor = await requireVendor(request)
@@ -68,15 +69,12 @@ export default function VendorPayouts({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Payouts
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Your earnings are sent by bank transfer once a month, after commission.
-        Sample figures for the demo.
-      </p>
+      <PageHeader
+        title="Payouts"
+        description="Your earnings are sent by bank transfer once a month, after commission. Sample figures for the demo."
+      />
 
-      <dl className="mt-6 grid gap-3 sm:grid-cols-3">
+      <dl className="mt-6 grid gap-x-6 sm:grid-cols-3">
         <SummaryCard
           label="Paid out"
           value={formatPrice(loaderData.paidTotal)}
@@ -99,14 +97,14 @@ export default function VendorPayouts({ loaderData }: Route.ComponentProps) {
           Payout history
         </h2>
         {loaderData.payoutRows.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-8 text-center">
+          <div className="border border-dashed px-6 py-12 text-center">
             <h3 className="text-lg font-medium">No payouts yet</h3>
             <p className="mt-1 text-sm text-muted-foreground">
               Your first payout will show here after your first month of sales.
             </p>
           </div>
         ) : (
-          <div className="rounded-xl border bg-card text-card-foreground">
+          <div className="rounded-lg border bg-card text-card-foreground">
             <Table>
               <TableHeader>
                 <TableRow>

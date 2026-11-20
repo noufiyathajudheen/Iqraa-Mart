@@ -32,6 +32,7 @@ import {
 import { Logo } from "~/components/shared/logo"
 import { requireDemoRole } from "~/lib/session.server"
 import type { Route } from "./+types/vendor-layout"
+import { ThemeToggle } from "~/components/shared/theme-toggle"
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireDemoRole(request, "vendor")
@@ -89,7 +90,7 @@ function VendorSidebar() {
       <SidebarHeader>
         <div className="flex h-10 items-center justify-between gap-2 px-2">
           <Logo onClick={closeMobileSidebar} />
-          <span className="rounded-md bg-sidebar-accent px-2 py-0.5 text-xs font-medium text-sidebar-accent-foreground">
+          <span className="rounded-sm bg-foreground px-1.5 py-0.5 text-xs font-semibold text-background">
             Vendor
           </span>
         </div>
@@ -143,9 +144,12 @@ export default function VendorLayout() {
     <SidebarProvider>
       <VendorSidebar />
       <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background px-4">
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background px-4 md:px-6">
           <SidebarTrigger className="-ml-2.5 size-11 [&_svg]:size-5" />
-          <p className="text-sm text-muted-foreground">Vendor dashboard</p>
+          <p className="flex-1 text-sm text-muted-foreground">
+            Vendor dashboard
+          </p>
+          <ThemeToggle className="-mr-2.5" />
         </header>
         <Outlet />
       </SidebarInset>

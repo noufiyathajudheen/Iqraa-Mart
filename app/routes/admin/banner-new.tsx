@@ -11,6 +11,7 @@ import {
 import { bannerList } from "~/lib/mock-data/banners"
 import { requireDemoRole } from "~/lib/session.server"
 import type { Route } from "./+types/banner-new"
+import { PageHeader } from "~/components/shared/page-header"
 
 export async function loader({ request }: Route.LoaderArgs) {
   await requireDemoRole(request, "admin")
@@ -61,12 +62,11 @@ export default function NewBanner({ actionData }: Route.ComponentProps) {
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         Back to banners
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
-        Add banner
-      </h1>
-      <p className="mt-1 mb-6 text-muted-foreground">
-        The preview updates as you type.
-      </p>
+      <PageHeader
+        title="Add banner"
+        description="The preview updates as you type."
+        className="mt-2 mb-6"
+      />
       <BannerForm
         values={values}
         fieldErrors={fieldErrors}

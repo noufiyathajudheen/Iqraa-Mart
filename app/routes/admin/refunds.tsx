@@ -38,6 +38,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { Refund, RefundStatus, RefundType } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/refunds"
+import { PageHeader } from "~/components/shared/page-header"
 
 const demoNoteId = "refund-demo-note"
 
@@ -230,7 +231,7 @@ function DemoNote() {
   return (
     <p
       id={demoNoteId}
-      className="mt-6 flex items-start gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground"
+      className="mt-6 flex items-start gap-2 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground"
     >
       <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       Approving and declining update the sample records. Issuing a refund needs
@@ -320,7 +321,7 @@ function RefundAction({ refund }: { refund: RefundRow }) {
 
 function RefundTable({ refundRows }: { refundRows: RefundRow[] }) {
   return (
-    <div className="rounded-xl border bg-card text-card-foreground">
+    <div className="rounded-lg border bg-card text-card-foreground">
       <Table>
         <TableHeader>
           <TableRow>
@@ -478,7 +479,7 @@ function RefundDialog({ refund }: { refund: RefundRow }) {
 
 function NoMatchingRefunds() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No refunds match your search</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Check the order number or remove a filter.
@@ -495,7 +496,7 @@ function NoMatchingRefunds() {
 
 function NoRefundsYet() {
   return (
-    <div className="mt-6 rounded-xl border border-dashed p-8 text-center">
+    <div className="mt-6 border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No refund requests yet</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         When a customer asks to cancel or return an order, it shows up here.
@@ -516,17 +517,15 @@ export default function AdminRefunds({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Refunds
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Review cancellation and return requests from customers. Sample records.
-      </p>
+      <PageHeader
+        title="Refunds"
+        description="Review cancellation and return requests from customers. Sample records."
+      />
 
       {savedMessage && (
         <p
           role="status"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           {savedMessage}
@@ -537,7 +536,7 @@ export default function AdminRefunds({ loaderData }: Route.ComponentProps) {
         <NoRefundsYet />
       ) : (
         <>
-          <dl className="mt-6 grid gap-3 sm:grid-cols-3">
+          <dl className="mt-6 grid gap-x-6 sm:grid-cols-3">
             <SummaryCard
               label="Waiting for review"
               value={formatPrice(loaderData.requestedTotal)}

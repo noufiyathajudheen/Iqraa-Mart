@@ -7,6 +7,7 @@ import { getApprovedProducts } from "~/lib/products.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/shops"
+import { PageHeader } from "~/components/shared/page-header"
 
 type ShopSummary = {
   id: string
@@ -69,8 +70,8 @@ function ShopCard({ shop }: { shop: ShopSummary }) {
   }
 
   return (
-    <article className="group relative flex w-full flex-col rounded-xl border bg-card p-3 text-card-foreground outline-offset-2 outline-ring has-[a:focus-visible]:outline-2">
-      <div className="grid grid-cols-3 gap-1.5 overflow-hidden rounded-lg">
+    <article className="group relative flex w-full flex-col p-4 outline-offset-[-2px] outline-ring has-[a:focus-visible]:outline-2">
+      <div className="grid grid-cols-3 gap-1 overflow-hidden rounded-sm">
         {shop.imageUrls.map((imageUrl) => (
           <img
             key={imageUrl}
@@ -88,7 +89,7 @@ function ShopCard({ shop }: { shop: ShopSummary }) {
           />
         ))}
       </div>
-      <div className="flex flex-1 flex-col px-1 pt-3">
+      <div className="flex flex-1 flex-col pt-4">
         <h2 className="text-lg font-semibold tracking-tight">
           <Link
             to={`/store/${shop.slug}`}
@@ -98,7 +99,7 @@ function ShopCard({ shop }: { shop: ShopSummary }) {
           </Link>
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">{shop.description}</p>
-        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1 tabular-nums">
             <StarIcon
               aria-hidden="true"
@@ -124,7 +125,7 @@ function ShopCard({ shop }: { shop: ShopSummary }) {
 
 function EmptyShops() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No shops are open yet</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Be one of the first sellers on Iqraa Mart.
@@ -144,18 +145,21 @@ export default function Shops({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Shops</h1>
-      <p className="mt-1 text-muted-foreground">
-        Independent shops selling on Iqraa Mart, highest rated first.
-      </p>
+      <PageHeader
+        title="Shops"
+        description="Independent shops selling on Iqraa Mart, highest rated first."
+      />
 
       <div className="mt-6 md:mt-8">
         {shops.length === 0 ? (
           <EmptyShops />
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shops.map((shop) => (
-              <li key={shop.id} className="flex">
+              <li
+                key={shop.id}
+                className="flex overflow-hidden rounded-lg border bg-card"
+              >
                 <ShopCard shop={shop} />
               </li>
             ))}

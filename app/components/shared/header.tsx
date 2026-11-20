@@ -25,6 +25,7 @@ import { categoryList } from "~/lib/mock-data/categories"
 import type { UserRole } from "~/lib/types"
 import { cn } from "~/lib/utils"
 import { Logo } from "~/components/shared/logo"
+import { ThemeToggle } from "~/components/shared/theme-toggle"
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -92,7 +93,7 @@ const roleLinkByRole = {
 }
 
 const actionStyle =
-  "relative inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-lg text-sm text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-secondary aria-expanded:bg-secondary md:px-2.5 pointer-fine:hover:bg-secondary"
+  "relative inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md text-sm text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-muted aria-expanded:bg-muted md:px-2.5 pointer-fine:hover:bg-muted"
 
 const navTextStyle =
   "relative flex h-11 shrink-0 cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
@@ -108,7 +109,7 @@ const navMenuEntryStyle = cn(
 )
 
 const menuItemStyle =
-  "min-h-11 text-sm focus-visible:inset-ring-2 focus-visible:inset-ring-ring focus:bg-secondary focus:text-secondary-foreground not-data-[variant=destructive]:focus:**:text-secondary-foreground"
+  "min-h-11 text-sm focus-visible:inset-ring-2 focus-visible:inset-ring-ring focus:bg-muted focus:text-foreground"
 
 const mobileRowStyle =
   "flex h-14 shrink-0 items-center gap-2 border-b text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:text-muted-foreground aria-[current=page]:font-medium"
@@ -194,12 +195,12 @@ function SearchBar() {
     <Form
       action="/search"
       role="search"
-      className="order-last flex h-11 w-full min-w-0 overflow-hidden rounded-lg border border-input bg-card transition-colors duration-150 focus-within:border-ring md:order-none md:w-auto md:flex-1"
+      className="order-last flex h-11 w-full min-w-0 overflow-hidden rounded-md border border-input bg-card transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 md:order-none md:w-auto md:max-w-2xl md:flex-1"
     >
       <Select name="in" defaultValue="all" items={searchOptions}>
         <SelectTrigger
           aria-label="Search in"
-          className="hidden w-36 shrink-0 rounded-none border-0 border-r bg-secondary text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[size=default]:h-full lg:flex dark:bg-secondary dark:hover:bg-secondary"
+          className="hidden w-36 shrink-0 rounded-none border-0 border-r bg-muted text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[size=default]:h-full lg:flex"
         >
           <SelectValue />
         </SelectTrigger>
@@ -220,7 +221,7 @@ function SearchBar() {
         name="q"
         placeholder="Search products and shops"
         aria-label="Search products and shops"
-        className="h-full flex-1 rounded-none border-0 bg-transparent px-3 text-base caret-accent placeholder:text-sm focus-visible:ring-0 md:text-sm dark:bg-transparent"
+        className="h-full flex-1 rounded-none border-0 bg-transparent px-3 text-base placeholder:text-sm focus-visible:ring-0 md:text-sm"
       />
       <Button
         type="submit"
@@ -345,7 +346,7 @@ function CartLink({ cartCount, cartTotal }: CartLinkProps) {
       <span className="relative">
         <ShoppingBagIcon className="size-5" />
         {hasItems && (
-          <span className="absolute -top-2 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-medium text-accent-foreground tabular-nums">
+          <span className="absolute -top-2 -right-2.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums">
             {cartCount}
           </span>
         )}
@@ -368,7 +369,7 @@ function CategoryMenu() {
               <NavigationMenuLink
                 closeOnClick
                 render={<Link to={category.to} />}
-                className="flex-col items-start gap-0 p-3 text-sm hover:bg-secondary hover:inset-ring-1 hover:inset-ring-border focus:bg-secondary focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                className="flex-col items-start gap-0.5 rounded-md p-3 text-sm hover:bg-muted focus:bg-muted focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
               >
                 <span className="font-medium">{category.label}</span>
                 <span className="text-xs text-muted-foreground">
@@ -385,7 +386,7 @@ function CategoryMenu() {
 
 function MainNav() {
   return (
-    <div className="border-b bg-secondary text-foreground">
+    <div className="border-b bg-background text-foreground">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 md:px-4">
         <NavigationMenu
           aria-label="Main"
@@ -427,16 +428,16 @@ export function Header({
 }: HeaderProps) {
   return (
     <>
-      <header className="sticky top-0 z-40 border-b bg-card text-card-foreground shadow-xs">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-1 px-4 pt-1 pb-3 md:h-18 md:flex-nowrap md:gap-x-6 md:py-0">
+      <header className="sticky top-0 z-40 border-b bg-background text-foreground">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-1 px-4 pt-1 pb-3 md:h-16 md:flex-nowrap md:gap-x-6 md:py-0">
           <div className="-ml-2.5 flex flex-1 items-center gap-1 md:ml-0 md:flex-none">
             <MobileMenu />
-            <Logo className="py-2 md:text-2xl" />
+            <Logo className="py-2" />
           </div>
 
           <SearchBar />
 
-          <div className="-mr-2.5 flex items-center gap-1">
+          <div className="-mr-2.5 flex items-center gap-0.5 md:ml-auto">
             <AccountMenu demoRole={demoRole} />
             <Link
               to="/wishlist"
@@ -445,6 +446,7 @@ export function Header({
             >
               <HeartIcon className="size-5" />
             </Link>
+            <ThemeToggle />
             <CartLink cartCount={cartCount} cartTotal={cartTotal} />
           </div>
         </div>

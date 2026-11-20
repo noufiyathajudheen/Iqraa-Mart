@@ -48,6 +48,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { Address, ProfileDetails } from "~/lib/types"
 import { cn, formatDate } from "~/lib/utils"
 import type { Route } from "./+types/account"
+import { PageHeader } from "~/components/shared/page-header"
 
 type FieldErrors = Record<string, string>
 
@@ -368,7 +369,7 @@ function StatusMessage({ message }: { message: string }) {
   return (
     <p
       role="status"
-      className="flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+      className="flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
     >
       <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
       {message}
@@ -380,7 +381,7 @@ function ErrorMessage({ message }: { message: string }) {
   return (
     <p
       role="alert"
-      className="flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+      className="flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
     >
       <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
       {message}
@@ -416,7 +417,7 @@ type PanelHeaderProps = {
 
 function PanelHeader({ id, title, children }: PanelHeaderProps) {
   return (
-    <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b bg-muted px-5 py-3 sm:px-6">
+    <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b px-5 py-3 sm:px-6">
       <h2 id={id} className="text-base font-semibold">
         {title}
       </h2>
@@ -520,7 +521,7 @@ function ProfileSection({
   return (
     <section
       aria-labelledby="profile-heading"
-      className="overflow-hidden rounded-xl border bg-card text-card-foreground"
+      className="overflow-hidden rounded-md border bg-card text-card-foreground"
     >
       <PanelHeader id="profile-heading" title="Personal details" />
       <div className="p-5 sm:p-6">
@@ -622,7 +623,7 @@ function AddressForm({ addressKey, values, fieldErrors }: AddressFormProps) {
       method="post"
       noValidate
       preventScrollReset
-      className="rounded-lg border p-4 sm:p-5"
+      className="rounded-md border p-4 sm:p-5"
     >
       <input type="hidden" name="intent" value="save-address" />
       <input type="hidden" name="addressId" value={addressKey} />
@@ -782,7 +783,7 @@ function AddressCard({ address }: { address: Address }) {
   )
 
   return (
-    <article className="flex h-full flex-col rounded-lg border p-4">
+    <article className="flex h-full flex-col rounded-md border p-4">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
         {address.label}
         {address.isDefault && (
@@ -835,7 +836,7 @@ function AddressCard({ address }: { address: Address }) {
 
 function EmptyAddresses() {
   return (
-    <div className="flex flex-col items-center rounded-lg border border-dashed px-4 py-10 text-center">
+    <div className="flex flex-col items-center border border-dashed px-4 py-12 text-center">
       <MapPinIcon aria-hidden="true" className="size-8 text-muted-foreground" />
       <p className="mt-3 font-medium">No saved addresses yet</p>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -895,7 +896,7 @@ function AddressSection({
   return (
     <section
       aria-labelledby="addresses-heading"
-      className="overflow-hidden rounded-xl border bg-card text-card-foreground"
+      className="overflow-hidden rounded-md border bg-card text-card-foreground"
     >
       <PanelHeader id="addresses-heading" title="Addresses">
         {!isAdding && canAddMore && (
@@ -1001,9 +1002,7 @@ export default function Account({
         </BreadcrumbList>
       </Breadcrumb>
 
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight">
-        {pageTitle}
-      </h1>
+      <PageHeader title={pageTitle} className="mt-4" />
 
       <div className="mt-6 grid items-start gap-6 md:grid-cols-[15rem_1fr]">
         <AccountNav activePage={loaderData.tab} />

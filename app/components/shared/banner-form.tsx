@@ -29,7 +29,7 @@ const placementOptions = [
   { label: "Announcement bar", value: "announcement" },
 ]
 
-const cardStyle = "rounded-xl border bg-card p-5 text-card-foreground md:p-6"
+const cardStyle = "rounded-lg border bg-card p-5 text-card-foreground md:p-6"
 const inputStyle = "h-11 px-3 text-base md:text-sm"
 
 type TextFieldProps = {
@@ -102,7 +102,7 @@ function AnnouncementPreview({ values }: { values: BannerFormValues }) {
 
 function HomepagePreview({ values }: { values: BannerFormValues }) {
   return (
-    <div className="dark relative isolate flex aspect-4/3 flex-col justify-end overflow-hidden rounded-xl bg-muted p-5 text-foreground">
+    <div className="dark relative isolate flex aspect-4/3 flex-col justify-end overflow-hidden rounded-lg bg-muted p-5 text-foreground">
       {values.imageUrl ? (
         <img
           src={values.imageUrl}
@@ -167,7 +167,7 @@ export function BannerForm({
         {hasErrors && (
           <p
             role="alert"
-            className="mb-5 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+            className="mb-5 flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
           >
             <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
             Please fix the highlighted fields and save again.

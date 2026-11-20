@@ -9,6 +9,7 @@ import { requireVendor } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatDate } from "~/lib/utils"
 import type { Route } from "./+types/reviews"
+import { PageHeader } from "~/components/shared/page-header"
 
 const ratingOptions = [
   { label: "All ratings", value: "all" },
@@ -149,7 +150,7 @@ function RatingSummary({
   return (
     <section
       aria-labelledby="summary-heading"
-      className="flex flex-col gap-6 rounded-xl border bg-card p-5 text-card-foreground sm:flex-row sm:items-center md:p-6"
+      className="flex flex-col gap-6 rounded-lg border bg-card p-5 text-card-foreground sm:flex-row sm:items-center md:p-6"
     >
       <div className="sm:w-48 sm:shrink-0">
         <h2 id="summary-heading" className="sr-only">
@@ -202,7 +203,7 @@ function RatingSummary({
 
 function ReviewCard({ review }: { review: ReviewRow }) {
   return (
-    <li className="rounded-xl border bg-card p-5 text-card-foreground">
+    <li className="rounded-lg border bg-card p-5 text-card-foreground">
       <article>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Stars rating={review.rating} />
@@ -243,15 +244,13 @@ export default function VendorReviews({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Reviews
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        What shoppers say about your products.
-      </p>
+      <PageHeader
+        title="Reviews"
+        description="What shoppers say about your products."
+      />
 
       {loaderData.totalReviewCount === 0 ? (
-        <div className="mt-6 rounded-xl border border-dashed p-8 text-center">
+        <div className="mt-6 border border-dashed px-6 py-12 text-center">
           <MessageSquareTextIcon
             aria-hidden="true"
             className="mx-auto size-8 text-muted-foreground"
@@ -307,7 +306,7 @@ export default function VendorReviews({ loaderData }: Route.ComponentProps) {
             className={cn("transition-opacity", isUpdating && "opacity-60")}
           >
             {reviewCount === 0 ? (
-              <div className="rounded-xl border border-dashed p-8 text-center">
+              <div className="border border-dashed px-6 py-12 text-center">
                 <h2 className="text-lg font-medium">
                   No reviews match these filters
                 </h2>

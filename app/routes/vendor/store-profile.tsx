@@ -35,6 +35,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { StoreProfile } from "~/lib/types"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/store-profile"
+import { PageHeader } from "~/components/shared/page-header"
 
 type FieldErrors = Record<string, string>
 
@@ -185,7 +186,7 @@ function StorePreview({ profile }: StorePreviewProps) {
   const initial = storeName.charAt(0).toUpperCase()
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card text-card-foreground">
+    <div className="overflow-hidden rounded-lg border bg-card text-card-foreground">
       <div className="aspect-[3/1] bg-secondary text-secondary-foreground">
         {showBanner ? (
           <img
@@ -202,7 +203,7 @@ function StorePreview({ profile }: StorePreviewProps) {
         )}
       </div>
       <div className="px-5 pb-5">
-        <div className="-mt-8 size-16 overflow-hidden rounded-xl border-4 border-card bg-primary text-primary-foreground md:-mt-10 md:size-20">
+        <div className="-mt-8 size-16 overflow-hidden rounded-lg border-4 border-card bg-primary text-primary-foreground md:-mt-10 md:size-20">
           {showLogo ? (
             <img
               src={profile.logoUrl}
@@ -364,15 +365,10 @@ export default function StoreProfilePage({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Store profile
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            This is how shoppers see your store.
-          </p>
-        </div>
+      <PageHeader
+        title="Store profile"
+        description="This is how shoppers see your store."
+      >
         <Link
           to={`/store/${loaderData.slug}`}
           className={cn(
@@ -384,12 +380,12 @@ export default function StoreProfilePage({ loaderData }: Route.ComponentProps) {
           <ExternalLinkIcon aria-hidden="true" />
           View store
         </Link>
-      </div>
+      </PageHeader>
 
       {loaderData.isSaved && !hasErrors && (
         <p
           role="status"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           Your store profile has been saved.
@@ -398,7 +394,7 @@ export default function StoreProfilePage({ loaderData }: Route.ComponentProps) {
       {hasErrors && (
         <p
           role="alert"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mt-6 flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
           Please fix the highlighted fields and save again.
@@ -409,9 +405,9 @@ export default function StoreProfilePage({ loaderData }: Route.ComponentProps) {
         <Form
           method="post"
           noValidate
-          className="order-2 rounded-xl border bg-card p-5 text-card-foreground md:p-6 lg:order-1"
+          className="order-2 rounded-lg border bg-card p-5 text-card-foreground md:p-6 lg:order-1"
         >
-          <h2 className="text-lg font-semibold">Store details</h2>
+          <h2 className="text-base font-semibold">Store details</h2>
           <FieldGroup className="mt-5 gap-5">
             <TextField
               name="name"

@@ -13,6 +13,7 @@ import { requireDemoRole } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/product-edit"
+import { PageHeader } from "~/components/shared/page-header"
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const demoUser = await requireDemoRole(request, "vendor")
@@ -68,12 +69,11 @@ export default function EditProduct({
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         Back to products
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight break-words md:text-3xl">
-        Edit {loaderData.productName}
-      </h1>
-      <p className="mt-1 mb-6 text-muted-foreground">
-        Changes show in your store as soon as you save them.
-      </p>
+      <PageHeader
+        title={`Edit ${loaderData.productName}`}
+        description="Changes show in your store as soon as you save them."
+        className="mt-2 mb-6"
+      />
       <ProductForm
         title="Product details"
         values={values}

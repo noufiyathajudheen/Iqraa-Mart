@@ -31,9 +31,9 @@ function AccountNavLink({
         to={to}
         aria-current={isActive ? "page" : undefined}
         className={cn(
-          "flex h-12 items-center gap-3 border-b-2 border-transparent px-4 text-sm font-medium whitespace-nowrap transition-colors hover:bg-muted md:border-b-0 md:border-l-2",
+          "flex h-12 items-center gap-3 border-b-2 border-transparent px-4 text-sm font-medium whitespace-nowrap transition-colors hover:bg-muted md:border-b-0",
           isActive &&
-            "border-primary bg-secondary text-primary hover:bg-secondary"
+            "border-primary bg-secondary text-secondary-foreground hover:bg-secondary"
         )}
       >
         <Icon aria-hidden="true" className="size-4 shrink-0" />
@@ -51,7 +51,7 @@ export function AccountNav({ activePage }: { activePage: AccountPage }) {
   return (
     <nav
       aria-label="My account"
-      className="overflow-hidden rounded-xl border bg-card text-card-foreground"
+      className="overflow-hidden rounded-md border bg-card text-card-foreground"
     >
       <ul className="flex overflow-x-auto md:flex-col md:divide-y">
         <AccountNavLink

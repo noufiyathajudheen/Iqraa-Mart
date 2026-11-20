@@ -14,6 +14,7 @@ import { requireDemoRole } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/banner-edit"
+import { PageHeader } from "~/components/shared/page-header"
 
 function findBanner(bannerId: string) {
   const banner = bannerList.find((banner) => banner.id === bannerId)
@@ -80,12 +81,11 @@ export default function EditBanner({
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         Back to banners
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight break-words md:text-3xl">
-        Edit {loaderData.bannerName}
-      </h1>
-      <p className="mt-1 mb-6 text-muted-foreground">
-        The preview updates as you type.
-      </p>
+      <PageHeader
+        title={`Edit ${loaderData.bannerName}`}
+        description="The preview updates as you type."
+        className="mt-2 mb-6"
+      />
       <BannerForm
         values={values}
         fieldErrors={fieldErrors}

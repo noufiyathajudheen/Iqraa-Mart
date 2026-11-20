@@ -32,8 +32,9 @@ import { requireDemoRole } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/reports"
+import { PageHeader } from "~/components/shared/page-header"
 
-const cardStyle = "rounded-xl border bg-card p-5 text-card-foreground"
+const cardStyle = "rounded-lg border bg-card p-5 text-card-foreground"
 
 type MonthRow = {
   month: string
@@ -441,7 +442,7 @@ function RankedBars({
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">{description}</p>
       {items.length === 0 ? (
-        <p className="mt-4 rounded-lg bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
+        <p className="mt-4 rounded-md bg-muted px-4 py-8 text-center text-sm text-muted-foreground">
           No sales for these dates.
         </p>
       ) : (
@@ -573,16 +574,10 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Reports
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Sales across the marketplace for {loaderData.rangeLabel}. Sample
-            figures.
-          </p>
-        </div>
+      <PageHeader
+        title="Reports"
+        description={`Sales across the marketplace for ${loaderData.rangeLabel}. Sample figures.`}
+      >
         <div className="flex flex-col gap-1 sm:items-end">
           <Button
             variant="outline"
@@ -597,7 +592,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
             Demo: downloads the sample monthly breakdown
           </p>
         </div>
-      </div>
+      </PageHeader>
 
       <div className="mt-6">
         <DateFilters
@@ -614,7 +609,7 @@ export default function AdminReports({ loaderData }: Route.ComponentProps) {
           isUpdating && "opacity-60"
         )}
       >
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <dl className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-4">
           <SummaryCard
             label="Sales"
             value={formatPrice(loaderData.totalSales)}

@@ -57,6 +57,12 @@ import type {
 } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/order-details"
+import { PageHeader } from "~/components/shared/page-header"
+import {
+  ReceiptRow,
+  ReceiptTotal,
+  VoidStamp,
+} from "~/components/shared/receipt"
 
 type OrderLine = {
   productId: string
@@ -338,7 +344,7 @@ export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Order ${params.id} | Iqraa Mart` }]
 }
 
-const cardStyle = "rounded-xl border bg-card p-5 text-card-foreground sm:p-6"
+const cardStyle = "rounded-lg border bg-card p-5 text-card-foreground sm:p-6"
 
 function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   if (status === "paid") {
@@ -448,7 +454,7 @@ function TrackingSection({ order }: { order: Order }) {
 
   return (
     <section aria-labelledby="tracking-heading" className={cardStyle}>
-      <h2 id="tracking-heading" className="text-lg font-semibold">
+      <h2 id="tracking-heading" className="text-base font-semibold">
         Tracking
       </h2>
       {order.courier && order.trackingNumber ? (
@@ -488,13 +494,13 @@ function TrackingSection({ order }: { order: Order }) {
 function ItemsSection({ orderLines }: { orderLines: OrderLine[] }) {
   return (
     <section aria-labelledby="items-heading" className={cardStyle}>
-      <h2 id="items-heading" className="text-lg font-semibold">
+      <h2 id="items-heading" className="text-base font-semibold">
         Items
       </h2>
       <ul className="mt-2 divide-y">
         {orderLines.map((line) => (
           <li key={line.productId} className="flex gap-3 py-4 last:pb-0">
-            <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
+            <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-muted">
               {line.imageUrl && (
                 <img
                   src={line.imageUrl}
@@ -577,31 +583,32 @@ function PaymentSection({ order }: { order: Order }) {
         {order.paymentMethod}
       </p>
 
-      <dl className="mt-4 flex flex-col gap-3 border-t pt-4 text-sm tabular-nums">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Subtotal</dt>
-          <dd className="font-medium">{formatPrice(order.subtotal)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Delivery</dt>
-          <dd className="font-medium">
-            {order.shippingFee === 0 ? "Free" : formatPrice(order.shippingFee)}
-          </dd>
-        </div>
+      <dl className="mt-4 border-t border-dashed pt-3">
+        <ReceiptRow label="Subtotal" value={formatPrice(order.subtotal)} />
+        <ReceiptRow
+          label="Delivery"
+          value={
+            order.shippingFee === 0 ? "Free" : formatPrice(order.shippingFee)
+          }
+        />
         {order.discount > 0 && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">
-              Discount{order.couponCode && ` (${order.couponCode})`}
-            </dt>
-            <dd className="font-medium text-primary">
-              -{formatPrice(order.discount)}
-            </dd>
-          </div>
+          <ReceiptRow
+            label={`Discount${order.couponCode ? ` (${order.couponCode})` : ""}`}
+            value={`−${formatPrice(order.discount)}`}
+            isSaving
+          />
         )}
-        <div className="flex justify-between gap-4 border-t pt-3 text-base">
-          <dt className="font-semibold">Total</dt>
-          <dd className="font-semibold">{formatPrice(order.total)}</dd>
-        </div>
+        <ReceiptTotal
+          label="Total"
+          value={
+            <>
+              {order.paymentStatus === "refunded" && (
+                <VoidStamp label="Refunded" />
+              )}{" "}
+              {formatPrice(order.total)}
+            </>
+          }
+        />
       </dl>
       {order.paymentStatus === "refunded" && (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -812,7 +819,7 @@ function RequestForm({
 
   return (
     <section aria-labelledby="request-heading" className={cardStyle}>
-      <h2 id="request-heading" className="text-lg font-semibold">
+      <h2 id="request-heading" className="text-base font-semibold">
         {isCancel ? "Cancel this order" : "Return items"}
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">{introText}</p>
@@ -899,7 +906,7 @@ function RequestStatus({
         </div>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="request-heading" className="text-lg font-semibold">
+        <h2 id="request-heading" className="text-base font-semibold">
           {isCancel ? "Cancellation requested" : "Return requested"}
         </h2>
         <Badge className="h-6 bg-accent px-2.5 text-xs text-accent-foreground">
@@ -1064,15 +1071,13 @@ export default function OrderDetails({
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight tabular-nums">
-          Order {order.id}
-        </h1>
+      <PageHeader
+        title={`Order ${order.id}`}
+        description={`Placed on ${formatDate(order.placedOn)}`}
+        className="mt-4"
+      >
         <OrderStatusBadge status={order.status} />
-      </div>
-      <p className="mt-1 text-muted-foreground">
-        Placed on {formatDate(order.placedOn)}
-      </p>
+      </PageHeader>
 
       <div className="mt-6 grid items-start gap-6 md:grid-cols-[15rem_1fr]">
         <AccountNav activePage="orders" />

@@ -19,6 +19,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { OrderStatus } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/orders"
+import { PageHeader } from "~/components/shared/page-header"
 
 type ItemPreview = {
   productId: string
@@ -97,7 +98,7 @@ function OrderCard({ order }: { order: OrderSummary }) {
   }
 
   return (
-    <article className="relative rounded-xl border bg-card p-4 text-card-foreground outline-offset-2 outline-ring has-[a:focus-visible]:outline-2 sm:p-5 pointer-fine:hover:border-primary">
+    <article className="relative h-full bg-card p-4 text-card-foreground outline-offset-[-2px] outline-ring transition-colors has-[a:focus-visible]:outline-2 sm:p-5 pointer-fine:hover:bg-muted/60">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold tabular-nums">
@@ -109,7 +110,7 @@ function OrderCard({ order }: { order: OrderSummary }) {
               {order.id}
             </Link>
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Placed on {formatDate(order.placedOn)}
           </p>
         </div>
@@ -124,7 +125,7 @@ function OrderCard({ order }: { order: OrderSummary }) {
               src={preview.imageUrl}
               alt=""
               loading="lazy"
-              className="size-12 rounded-lg border-2 border-card bg-muted object-cover sm:size-14"
+              className="size-12 rounded-sm border-2 border-card bg-muted object-cover sm:size-14"
             />
           ))}
         </div>
@@ -133,7 +134,7 @@ function OrderCard({ order }: { order: OrderSummary }) {
         </p>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3 border-t pt-3 text-sm">
+      <div className="mt-4 flex items-center justify-between gap-3 border-t border-dashed pt-3 text-sm">
         <p className="text-muted-foreground">
           {itemCountText} ·{" "}
           <span className="font-semibold text-foreground tabular-nums">
@@ -154,7 +155,7 @@ function OrderCard({ order }: { order: OrderSummary }) {
 
 function EmptyOrders() {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-14 text-center">
+    <div className="flex flex-col items-center border border-dashed px-6 py-16 text-center">
       <PackageIcon
         aria-hidden="true"
         className="size-10 text-muted-foreground"
@@ -201,10 +202,11 @@ export default function Orders({ loaderData }: Route.ComponentProps) {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <h1 className="mt-4 text-3xl font-semibold tracking-tight">My orders</h1>
-      {orderSummaryList.length > 0 && (
-        <p className="mt-1 text-muted-foreground">{countText}</p>
-      )}
+      <PageHeader
+        title="My orders"
+        description={orderSummaryList.length > 0 ? countText : undefined}
+        className="mt-4"
+      />
 
       <div className="mt-6 grid items-start gap-6 md:grid-cols-[15rem_1fr]">
         <AccountNav activePage="orders" />
@@ -214,7 +216,10 @@ export default function Orders({ loaderData }: Route.ComponentProps) {
           ) : (
             <ul className="grid gap-4 lg:grid-cols-2">
               {orderSummaryList.map((order) => (
-                <li key={order.id}>
+                <li
+                  key={order.id}
+                  className="overflow-hidden rounded-lg border"
+                >
                   <OrderCard order={order} />
                 </li>
               ))}

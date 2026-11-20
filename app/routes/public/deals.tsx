@@ -6,9 +6,10 @@ import { buttonVariants } from "~/components/ui/button"
 import { categoryList } from "~/lib/mock-data/categories"
 import type { ProductCardData } from "~/lib/product-listing"
 import { getApprovedProducts, toProductCardData } from "~/lib/products.server"
-import { buttonSizeStyle } from "~/lib/styles"
+import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import { cn, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/deals"
+import { PageHeader } from "~/components/shared/page-header"
 
 function getSaving(product: ProductCardData) {
   if (!product.oldPrice) {
@@ -75,7 +76,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 function EmptyDeals() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No deals right now</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Shops add new discounts often. Check back soon.
@@ -103,8 +104,7 @@ export default function Deals({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Deals</h1>
-      <p className="mt-1 text-muted-foreground">{description}</p>
+      <PageHeader title="Deals" description={description} />
 
       {categories.length > 0 && (
         <div className="mt-6">
@@ -124,19 +124,20 @@ export default function Deals({ loaderData }: Route.ComponentProps) {
           <ul
             aria-busy={isLoading}
             className={cn(
-              "grid grid-cols-2 gap-3 transition-opacity sm:gap-4 md:grid-cols-3 lg:grid-cols-4",
+              productGridStyle,
+              "transition-opacity md:grid-cols-3 lg:grid-cols-4",
               isLoading && "opacity-60"
             )}
           >
             {deals.map((deal) => (
-              <li key={deal.id} className="flex flex-col gap-2">
-                <p className="px-1 text-sm text-muted-foreground tabular-nums">
+              <li key={deal.id} className="flex flex-col">
+                <p className="pb-2 text-xs text-muted-foreground tabular-nums">
                   You save{" "}
                   <span className="font-semibold text-primary">
                     {formatPrice(getSaving(deal))}
                   </span>
                 </p>
-                <ProductCard product={deal} />
+                <ProductCard product={deal} className="flex-1 border-0" />
               </li>
             ))}
           </ul>

@@ -5,9 +5,10 @@ import { ProductCard } from "~/components/shared/product-card"
 import { buttonVariants } from "~/components/ui/button"
 import { categoryList } from "~/lib/mock-data/categories"
 import { getApprovedProducts, toProductCardData } from "~/lib/products.server"
-import { buttonSizeStyle } from "~/lib/styles"
+import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/bestsellers"
+import { PageHeader } from "~/components/shared/page-header"
 
 const bestsellerCount = 12
 
@@ -70,7 +71,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 function EmptyBestsellers() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No bestsellers yet</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Once shoppers start buying, the most popular products will show here.
@@ -104,8 +105,7 @@ export default function Bestsellers({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Bestsellers</h1>
-      <p className="mt-1 text-muted-foreground">{description}</p>
+      <PageHeader title="Bestsellers" description={description} />
 
       {categories.length > 0 && (
         <div className="mt-6">
@@ -125,21 +125,23 @@ export default function Bestsellers({ loaderData }: Route.ComponentProps) {
           <ol
             aria-busy={isLoading}
             className={cn(
-              "grid grid-cols-2 gap-3 transition-opacity sm:gap-4 md:grid-cols-3 lg:grid-cols-4",
+              productGridStyle,
+              "transition-opacity md:grid-cols-3 lg:grid-cols-4",
               isLoading && "opacity-60"
             )}
           >
             {bestsellers.map((item) => (
-              <li key={item.product.id} className="flex flex-col gap-2">
-                <p className="flex items-baseline justify-between gap-2 px-1 text-sm tabular-nums">
-                  <span className="font-semibold text-primary">
-                    #{item.rank}
-                  </span>
+              <li key={item.product.id} className="flex flex-col">
+                <p className="flex items-baseline justify-between gap-2 pb-2 text-xs tabular-nums">
+                  <span className="text-base font-semibold">#{item.rank}</span>
                   <span className="text-muted-foreground">
                     {soldCountFormat.format(item.soldCount)} sold
                   </span>
                 </p>
-                <ProductCard product={item.product} />
+                <ProductCard
+                  product={item.product}
+                  className="flex-1 border-0"
+                />
               </li>
             ))}
           </ol>

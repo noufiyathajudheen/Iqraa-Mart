@@ -54,12 +54,12 @@ export function ShoppingCartOne({
           to={item.href}
           tabIndex={-1}
           aria-hidden="true"
-          className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-white sm:h-24 sm:w-24"
+          className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-sm bg-muted sm:h-24 sm:w-24"
         >
           {image}
         </Link>
       ) : (
-        <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-xl bg-white sm:h-24 sm:w-24">
+        <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-sm bg-muted sm:h-24 sm:w-24">
           {image}
         </div>
       )}
@@ -101,11 +101,11 @@ export function ShoppingCartOne({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center rounded-lg border bg-background text-foreground">
+          <div className="flex items-center rounded-md border border-input bg-card text-foreground">
             <Button
               variant="ghost"
               size="icon"
-              className="size-10 rounded-lg hover:bg-muted"
+              className="size-10 rounded-md hover:bg-muted"
               disabled={disabled || !onQuantityChange || !canDecrease}
               onClick={() => onQuantityChange?.(quantity - 1)}
               aria-label={`Decrease quantity of ${item.name}`}
@@ -122,7 +122,7 @@ export function ShoppingCartOne({
             <Button
               variant="ghost"
               size="icon"
-              className="size-10 rounded-lg hover:bg-muted"
+              className="size-10 rounded-md hover:bg-muted"
               disabled={disabled || !onQuantityChange || !canIncrease}
               onClick={() => onQuantityChange?.(quantity + 1)}
               aria-label={`Increase quantity of ${item.name}`}
@@ -131,7 +131,7 @@ export function ShoppingCartOne({
             </Button>
           </div>
 
-          <p className="text-xl font-semibold tabular-nums">
+          <p className="text-lg font-semibold tracking-tight tabular-nums">
             <span className="sr-only">Line total </span>
             {formatPrice(item.price * quantity)}
           </p>

@@ -24,10 +24,11 @@ import { requireDemoRole } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/commission"
+import { PageHeader } from "~/components/shared/page-header"
 
 const maxRate = 50
 const defaultRateKey = "default"
-const cardStyle = "rounded-xl border bg-card p-5 text-card-foreground"
+const cardStyle = "rounded-lg border bg-card p-5 text-card-foreground"
 
 type ShopRate = {
   id: string
@@ -279,7 +280,7 @@ function SplitPreview({
       </div>
 
       {rate === null || sale === null ? (
-        <p className="mt-4 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
+        <p className="mt-4 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
           Enter a valid rate and sale amount to see the split.
         </p>
       ) : (
@@ -371,7 +372,7 @@ function ImpactPreview({ draftShopRates, shopRates }: ImpactPreviewProps) {
       </p>
 
       {hasInvalidRate ? (
-        <p className="mt-4 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
+        <p className="mt-4 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
           Fix the highlighted rates to see the effect.
         </p>
       ) : (
@@ -468,17 +469,15 @@ export default function AdminCommission({
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Commission settings
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Set the share of each sale the marketplace keeps. Demo values only.
-      </p>
+      <PageHeader
+        title="Commission settings"
+        description="Set the share of each sale the marketplace keeps. Demo values only."
+      />
 
       {showSavedMessage && (
         <p
           role="status"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           Commission rates saved. Shops see their new rate on their Commission
@@ -488,7 +487,7 @@ export default function AdminCommission({
       {hasErrors && (
         <p
           role="alert"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mt-6 flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
           Please fix the highlighted rates and save again.
@@ -527,7 +526,7 @@ export default function AdminCommission({
               Give a shop its own rate, for example during a launch offer.
             </p>
             {loaderData.shopRates.length === 0 ? (
-              <p className="mt-4 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
+              <p className="mt-4 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
                 No shops yet. Their rates will show up here.
               </p>
             ) : (
@@ -549,7 +548,7 @@ export default function AdminCommission({
             )}
           </section>
 
-          <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground sm:flex-row sm:items-center">
             <p
               aria-live="polite"
               className="flex-1 text-sm text-muted-foreground"

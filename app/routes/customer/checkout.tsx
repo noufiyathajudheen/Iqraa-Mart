@@ -52,6 +52,8 @@ import type {
 } from "~/lib/types"
 import { cn, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/checkout"
+import { PageHeader } from "~/components/shared/page-header"
+import { Receipt, ReceiptRow, ReceiptTotal } from "~/components/shared/receipt"
 
 const stepList = [
   { id: "address", name: "Address" },
@@ -452,40 +454,42 @@ type StepperProps = {
 function Stepper({ currentStepIndex, furthestStepIndex }: StepperProps) {
   return (
     <nav aria-label="Checkout steps">
-      <ol className="grid grid-cols-5 gap-1">
+      <ol className="grid grid-cols-5 gap-1.5 sm:gap-3">
         {stepList.map((step, index) => {
           const isCurrent = index === currentStepIndex
           const isDone = index < currentStepIndex
           const canVisit = index <= furthestStepIndex && !isCurrent
 
-          let circleStyle = "border bg-background text-muted-foreground"
+          let barStyle = "bg-border"
           if (isCurrent) {
-            circleStyle = "bg-primary text-primary-foreground"
+            barStyle = "bg-foreground"
           } else if (isDone) {
-            circleStyle = "bg-secondary text-secondary-foreground"
+            barStyle = "bg-primary"
           }
 
           const stepContent = (
             <>
               <span
-                className={cn(
-                  "flex size-8 items-center justify-center rounded-full text-sm font-semibold tabular-nums",
-                  circleStyle
-                )}
-              >
-                {isDone ? (
-                  <CheckIcon aria-hidden="true" className="size-4" />
-                ) : (
-                  index + 1
-                )}
-              </span>
+                aria-hidden="true"
+                className={cn("h-1 w-full rounded-full", barStyle)}
+              />
               <span
                 className={cn(
-                  "text-xs sm:text-sm",
+                  "flex items-center gap-1 text-xs sm:text-sm",
                   isCurrent ? "font-semibold" : "text-muted-foreground"
                 )}
               >
-                {step.name}
+                {isDone ? (
+                  <CheckIcon
+                    aria-hidden="true"
+                    className="size-3.5 text-primary"
+                  />
+                ) : (
+                  <span className="hidden tabular-nums sm:inline">
+                    {index + 1}.
+                  </span>
+                )}
+                <span className="truncate">{step.name}</span>
                 {isDone && <span className="sr-only"> (completed)</span>}
               </span>
             </>
@@ -496,14 +500,14 @@ function Stepper({ currentStepIndex, furthestStepIndex }: StepperProps) {
               {canVisit ? (
                 <Link
                   to={getStepPath(step.id)}
-                  className="flex min-h-11 flex-col items-center gap-1.5 rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-fine:hover:bg-secondary"
+                  className="group/step flex min-h-11 flex-col items-start gap-2 rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-fine:hover:[&>span:last-child]:text-foreground"
                 >
                   {stepContent}
                 </Link>
               ) : (
                 <div
                   aria-current={isCurrent ? "step" : undefined}
-                  className="flex min-h-11 flex-col items-center gap-1.5 py-1"
+                  className="flex min-h-11 flex-col items-start gap-2 py-1"
                 >
                   {stepContent}
                 </div>
@@ -660,7 +664,7 @@ function SavedAddressList({
           <FieldLabel
             key={address.id}
             htmlFor={optionId}
-            className="cursor-pointer rounded-lg"
+            className="cursor-pointer rounded-md"
           >
             <Field orientation="horizontal" className="p-4!">
               <RadioGroupItem value={address.id} id={optionId} />
@@ -683,7 +687,7 @@ function SavedAddressList({
       })}
       <FieldLabel
         htmlFor="address-option-new"
-        className="cursor-pointer rounded-lg"
+        className="cursor-pointer rounded-md"
       >
         <Field orientation="horizontal" className="p-4!">
           <RadioGroupItem value={newAddressId} id="address-option-new" />
@@ -870,7 +874,7 @@ function OptionList({
           <FieldLabel
             key={option.id}
             htmlFor={optionId}
-            className="cursor-pointer rounded-lg"
+            className="cursor-pointer rounded-md"
           >
             <Field orientation="horizontal" className="min-h-16 p-4!">
               <RadioGroupItem value={option.id} id={optionId} />
@@ -977,7 +981,7 @@ function CouponStep({
 
   return (
     <div>
-      <h2 className="text-lg font-semibold">Coupon</h2>
+      <h2 className="text-base font-semibold">Coupon</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Have a coupon code? Add it here, or skip this step.
       </p>
@@ -985,7 +989,7 @@ function CouponStep({
       {appliedCoupon ? (
         <div
           role="status"
-          className="mt-4 flex items-start gap-3 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-4 flex items-start gap-3 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon
             aria-hidden="true"
@@ -1146,7 +1150,7 @@ function ReviewStep({
   return (
     <Form method="post">
       <input type="hidden" name="intent" value="place-order" />
-      <h2 className="text-lg font-semibold">Review your order</h2>
+      <h2 className="text-base font-semibold">Review your order</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Check your details before placing the order.
       </p>
@@ -1220,62 +1224,54 @@ function OrderSummary({
   }
 
   return (
-    <section
-      aria-labelledby="summary-heading"
-      className="rounded-xl border bg-card p-5 text-card-foreground lg:sticky lg:top-32"
-    >
-      <h2 id="summary-heading" className="text-lg font-semibold">
-        Order summary
-      </h2>
+    <section aria-labelledby="summary-heading" className="lg:sticky lg:top-32">
+      <Receipt>
+        <h2
+          id="summary-heading"
+          className="mb-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+        >
+          Order summary
+        </h2>
 
-      <ul className="mt-4 flex flex-col gap-4">
-        {summaryLines.map((line) => (
-          <li key={line.key} className="flex gap-3">
-            <div className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-              <img
-                src={line.imageUrl}
-                alt=""
-                className="size-full object-cover"
-              />
-            </div>
-            <div className="min-w-0 flex-1 text-sm">
-              <p className="font-medium">{line.name}</p>
-              <p className="text-muted-foreground">
-                {line.variant && `${line.variant} · `}Qty {line.quantity}
+        <ul className="flex flex-col gap-4">
+          {summaryLines.map((line) => (
+            <li key={line.key} className="flex gap-3">
+              <div className="relative size-14 shrink-0 overflow-hidden rounded-sm bg-muted">
+                <img
+                  src={line.imageUrl}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              </div>
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="font-medium">{line.name}</p>
+                <p className="text-xs text-muted-foreground">
+                  {line.variant && `${line.variant} · `}Qty {line.quantity}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Sold by {line.vendorName}
+                </p>
+              </div>
+              <p className="text-sm font-medium tabular-nums">
+                {formatPrice(line.lineTotal)}
               </p>
-              <p className="text-muted-foreground">Sold by {line.vendorName}</p>
-            </div>
-            <p className="text-sm font-medium tabular-nums">
-              {formatPrice(line.lineTotal)}
-            </p>
-          </li>
-        ))}
-      </ul>
+            </li>
+          ))}
+        </ul>
 
-      <dl className="mt-5 flex flex-col gap-3 border-t pt-4 text-sm tabular-nums">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Subtotal</dt>
-          <dd className="font-medium">{formatPrice(subtotal)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Delivery</dt>
-          <dd className="font-medium">{deliveryText}</dd>
-        </div>
-        {appliedCoupon && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">
-              Discount ({appliedCoupon.code})
-            </dt>
-            <dd className="font-medium text-primary">
-              -{formatPrice(appliedCoupon.discount)}
-            </dd>
-          </div>
-        )}
-        <div className="flex justify-between gap-4 border-t pt-3 text-base">
-          <dt className="font-semibold">Total</dt>
-          <dd className="font-semibold">{formatPrice(total)}</dd>
-        </div>
-      </dl>
+        <dl className="mt-5 border-t border-dashed pt-3">
+          <ReceiptRow label="Subtotal" value={formatPrice(subtotal)} />
+          <ReceiptRow label="Delivery" value={deliveryText} />
+          {appliedCoupon && (
+            <ReceiptRow
+              label={`Discount (${appliedCoupon.code})`}
+              value={`−${formatPrice(appliedCoupon.discount)}`}
+              isSaving
+            />
+          )}
+          <ReceiptTotal label="Total" value={formatPrice(total)} />
+        </dl>
+      </Receipt>
     </section>
   )
 }
@@ -1297,19 +1293,18 @@ export default function Checkout({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Checkout</h1>
-      <p className="mt-1 text-muted-foreground">
-        Step {loaderData.currentStepIndex + 1} of {stepList.length}:{" "}
-        {currentStep.name}
-      </p>
+      <PageHeader
+        title="Checkout"
+        description={`Step ${loaderData.currentStepIndex + 1} of ${stepList.length}: ${currentStep.name}`}
+      />
 
-      <div className="mt-6 grid items-start gap-6 md:mt-8 lg:grid-cols-3 lg:gap-8">
-        <div className="flex flex-col gap-6 lg:col-span-2">
+      <div className="mt-6 grid items-start gap-6 md:mt-8 lg:grid-cols-[1fr_24rem] lg:gap-10">
+        <div className="flex flex-col gap-6">
           <Stepper
             currentStepIndex={loaderData.currentStepIndex}
             furthestStepIndex={loaderData.furthestStepIndex}
           />
-          <div className="rounded-xl border bg-card p-5 text-card-foreground sm:p-6">
+          <div className="rounded-md border bg-card p-5 text-card-foreground sm:p-6">
             {currentStep.id === "address" && (
               <AddressStep
                 savedAddressList={loaderData.savedAddressList}

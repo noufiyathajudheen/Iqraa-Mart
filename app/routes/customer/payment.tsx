@@ -13,6 +13,7 @@ import {
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/payment"
+import { ReceiptRow } from "~/components/shared/receipt"
 
 type RazorpaySuccessResponse = {
   razorpay_payment_id: string
@@ -193,38 +194,37 @@ export default function Payment({
 
   return (
     <div className="mx-auto max-w-xl px-4 py-10 md:py-16">
-      <div className="rounded-xl border bg-card text-card-foreground">
+      <div className="rounded-md border bg-card text-card-foreground">
         <div className="flex items-center gap-2 border-b px-6 py-4 text-sm text-muted-foreground">
           <LockIcon aria-hidden="true" className="size-4" />
           Secure payment with Razorpay
         </div>
 
         <div className="p-6 sm:p-8">
-          <h1 className="text-sm text-muted-foreground">Amount to pay</h1>
-          <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">
+          <h1 className="text-xl font-semibold tracking-tight">
+            Amount to pay
+          </h1>
+          <p className="mt-2 text-4xl font-semibold tracking-tight tabular-nums">
             {formatPrice(loaderData.total)}
           </p>
-          <dl className="mt-4 grid gap-1 text-sm">
-            <div className="flex gap-2">
-              <dt className="text-muted-foreground">Order ID:</dt>
-              <dd className="font-medium tabular-nums">{loaderData.orderId}</dd>
-            </div>
-            <div className="flex gap-2">
-              <dt className="text-muted-foreground">Paying with:</dt>
-              <dd className="font-medium">{loaderData.paymentMethodName}</dd>
-            </div>
+          <dl className="mt-5 border-t border-dashed pt-3">
+            <ReceiptRow label="Order ID" value={loaderData.orderId} />
+            <ReceiptRow
+              label="Paying with"
+              value={loaderData.paymentMethodName}
+            />
           </dl>
 
           {loaderData.hasFailedBefore && (
             <p
               role="alert"
-              className="mt-5 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="mt-5 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
               Your last payment attempt failed. You were not charged.
             </p>
           )}
 
-          <p className="mt-5 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
+          <p className="mt-5 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
             A Razorpay window will open to finish your payment. In test mode,
             use Razorpay test cards or UPI IDs. No real money is charged.
           </p>
@@ -232,7 +232,7 @@ export default function Payment({
           {!razorpayKeyId && (
             <p
               role="alert"
-              className="mt-5 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+              className="mt-5 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
             >
               Payments are not set up yet. Add VITE_RAZORPAY_KEY_ID to your .env
               file and restart the dev server.

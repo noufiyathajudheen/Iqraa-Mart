@@ -50,6 +50,12 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { Order, OrderStatus, TrackingStep } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/order-details"
+import { PageHeader } from "~/components/shared/page-header"
+import {
+  ReceiptRow,
+  ReceiptTotal,
+  VoidStamp,
+} from "~/components/shared/receipt"
 
 const courierOptions = [
   { label: "UPS", value: "UPS" },
@@ -67,7 +73,7 @@ const updatedMessageByKey: Record<string, string> = {
   cancelled: "Order cancelled. The customer has been refunded.",
 }
 
-const cardStyle = "rounded-xl border bg-card p-5 text-card-foreground"
+const cardStyle = "rounded-lg border bg-card p-5 text-card-foreground"
 
 type FieldErrors = Record<string, string>
 
@@ -432,7 +438,7 @@ function StatusCard({
   return (
     <section aria-labelledby="status-heading" className={cardStyle}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="status-heading" className="text-lg font-semibold">
+        <h2 id="status-heading" className="text-base font-semibold">
           Order status
         </h2>
         <OrderStatusBadge status={order.status} />
@@ -447,7 +453,7 @@ function StatusCard({
       {actionData && actionData.error && (
         <p
           role="alert"
-          className="mt-4 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mt-4 flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
           {actionData.error}
@@ -482,7 +488,7 @@ function ItemsCard({ loaderData }: { loaderData: LoaderData }) {
 
   return (
     <section aria-labelledby="items-heading" className={cardStyle}>
-      <h2 id="items-heading" className="text-lg font-semibold">
+      <h2 id="items-heading" className="text-base font-semibold">
         Your items
       </h2>
       <ul className="mt-3 divide-y">
@@ -518,7 +524,7 @@ function ItemsCard({ loaderData }: { loaderData: LoaderData }) {
         ))}
       </ul>
       {otherCount > 0 && (
-        <p className="mt-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
+        <p className="mt-2 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
           This order also has {otherCount} {otherWord} from another shop. That
           shop packs and ships those separately.
         </p>
@@ -530,7 +536,7 @@ function ItemsCard({ loaderData }: { loaderData: LoaderData }) {
 function ProgressCard({ order }: { order: LoaderData["order"] }) {
   return (
     <section aria-labelledby="progress-heading" className={cardStyle}>
-      <h2 id="progress-heading" className="text-lg font-semibold">
+      <h2 id="progress-heading" className="text-base font-semibold">
         Progress
       </h2>
       {order.courier && order.trackingNumber && (
@@ -593,7 +599,7 @@ function CustomerCard({ loaderData }: { loaderData: LoaderData }) {
 
   return (
     <section aria-labelledby="customer-heading" className={cardStyle}>
-      <h2 id="customer-heading" className="text-lg font-semibold">
+      <h2 id="customer-heading" className="text-base font-semibold">
         Ship to
       </h2>
       {address ? (
@@ -635,7 +641,7 @@ function EarningsCard({ loaderData }: { loaderData: LoaderData }) {
   return (
     <section aria-labelledby="earnings-heading" className={cardStyle}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="earnings-heading" className="text-lg font-semibold">
+        <h2 id="earnings-heading" className="text-base font-semibold">
           Payment
         </h2>
         <PaymentStatusBadge status={order.paymentStatus} />
@@ -643,21 +649,26 @@ function EarningsCard({ loaderData }: { loaderData: LoaderData }) {
       <p className="mt-1 text-sm text-muted-foreground">
         {order.paymentMethod}
       </p>
-      <dl className="mt-4 space-y-2 text-sm tabular-nums">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Your items</dt>
-          <dd>{formatPrice(loaderData.itemsTotal)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">
-            Commission ({loaderData.commissionRate}%)
-          </dt>
-          <dd>−{formatPrice(loaderData.commission)}</dd>
-        </div>
-        <div className="flex justify-between gap-4 border-t pt-2 font-semibold">
-          <dt>You earn</dt>
-          <dd>{formatPrice(loaderData.earnings)}</dd>
-        </div>
+      <dl className="mt-4 border-t border-dashed pt-3">
+        <ReceiptRow
+          label="Your items"
+          value={formatPrice(loaderData.itemsTotal)}
+          isStruck={order.status === "cancelled"}
+        />
+        <ReceiptRow
+          label={`Commission (${loaderData.commissionRate}%)`}
+          value={`−${formatPrice(loaderData.commission)}`}
+          isStruck={order.status === "cancelled"}
+        />
+        <ReceiptTotal
+          label="You earn"
+          value={
+            <>
+              {order.status === "cancelled" && <VoidStamp label="Cancelled" />}{" "}
+              {formatPrice(loaderData.earnings)}
+            </>
+          }
+        />
       </dl>
       {order.status === "cancelled" && (
         <p className="mt-3 text-sm text-muted-foreground">
@@ -684,17 +695,16 @@ export default function VendorOrderDetails({
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         Back to orders
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
-        Order {order.id}
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Placed on {formatDate(order.placedOn)} by {loaderData.customerName}
-      </p>
+      <PageHeader
+        title={`Order ${order.id}`}
+        description={`Placed on ${formatDate(order.placedOn)} by ${loaderData.customerName}`}
+        className="mt-2"
+      />
 
       {updatedMessage && !actionData && (
         <p
           role="status"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           {updatedMessage}

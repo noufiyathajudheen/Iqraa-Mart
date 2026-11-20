@@ -18,9 +18,10 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { PlatformSettings } from "~/lib/types"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/settings"
+import { PageHeader } from "~/components/shared/page-header"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const cardStyle = "rounded-xl border bg-card p-5 text-card-foreground md:p-6"
+const cardStyle = "rounded-lg border bg-card p-5 text-card-foreground md:p-6"
 
 type SettingsValues = {
   marketplaceName: string
@@ -282,14 +283,12 @@ export default function AdminSettings({
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Platform settings
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Store details, shipping and selling rules for the whole marketplace.
-      </p>
+      <PageHeader
+        title="Platform settings"
+        description="Store details, shipping and selling rules for the whole marketplace."
+      />
 
-      <p className="mt-6 flex items-start gap-2 rounded-lg bg-muted px-4 py-3 text-sm text-muted-foreground">
+      <p className="mt-6 flex items-start gap-2 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
         <InfoIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
         Demo settings. Changes are saved to sample data until the server
         restarts, and the storefront keeps using its built-in values for now.
@@ -298,7 +297,7 @@ export default function AdminSettings({
       {actionData && actionData.isSaved && (
         <p
           role="status"
-          className="mt-4 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-4 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           Settings saved.
@@ -307,7 +306,7 @@ export default function AdminSettings({
       {hasErrors && (
         <p
           role="alert"
-          className="mt-4 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mt-4 flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
           Please fix the highlighted fields and save again.

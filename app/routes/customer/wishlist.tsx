@@ -28,6 +28,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { ProductOption } from "~/lib/types"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/wishlist"
+import { PageHeader } from "~/components/shared/page-header"
 
 type WishlistItem = {
   id: string
@@ -250,12 +251,12 @@ function WishlistCard({ item, error }: WishlistCardProps) {
   }
 
   return (
-    <article className="flex h-full gap-4 rounded-xl border bg-card p-3 text-card-foreground sm:flex-col">
+    <article className="flex h-full gap-4 bg-card p-3 text-card-foreground sm:flex-col sm:p-4">
       <Link
         to={productUrl}
         tabIndex={-1}
         aria-hidden="true"
-        className="size-24 shrink-0 overflow-hidden rounded-lg bg-muted sm:aspect-square sm:size-auto"
+        className="size-24 shrink-0 overflow-hidden rounded-sm bg-muted sm:aspect-square sm:size-auto"
       >
         <img
           src={item.imageUrl}
@@ -344,7 +345,7 @@ function WishlistCard({ item, error }: WishlistCardProps) {
 
 function EmptyWishlist() {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-14 text-center">
+    <div className="flex flex-col items-center border border-dashed px-6 py-16 text-center">
       <HeartIcon aria-hidden="true" className="size-10 text-muted-foreground" />
       <h2 className="mt-4 text-xl font-semibold">Your wishlist is empty</h2>
       <p className="mt-1 max-w-sm text-muted-foreground">
@@ -386,15 +387,15 @@ export default function Wishlist({
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Wishlist</h1>
-      {itemList.length > 0 && (
-        <p className="mt-1 text-muted-foreground">{countText}</p>
-      )}
+      <PageHeader
+        title="Wishlist"
+        description={itemList.length > 0 ? countText : undefined}
+      />
 
       {successMessage && (
         <p
           role="status"
-          className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           {successMessage}
@@ -415,7 +416,7 @@ export default function Wishlist({
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {itemList.map((item) => (
-              <li key={item.id}>
+              <li key={item.id} className="overflow-hidden rounded-lg border">
                 <WishlistCard
                   item={item}
                   error={item.id === errorProductId ? errorMessage : null}

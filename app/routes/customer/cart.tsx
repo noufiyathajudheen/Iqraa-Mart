@@ -26,6 +26,8 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { CartItem, Product } from "~/lib/types"
 import { cn, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/cart"
+import { PageHeader } from "~/components/shared/page-header"
+import { Receipt, ReceiptRow, ReceiptTotal } from "~/components/shared/receipt"
 
 type CartLine = {
   key: string
@@ -366,7 +368,7 @@ function ShopGroupCard({ group }: { group: ShopGroup }) {
   return (
     <section
       aria-labelledby={`shop-${group.vendorId}`}
-      className="rounded-xl border bg-card px-4 text-card-foreground sm:px-5"
+      className="border bg-card px-4 text-card-foreground sm:px-5"
     >
       <h2
         id={`shop-${group.vendorId}`}
@@ -410,7 +412,7 @@ function CouponForm({ appliedCoupon, couponWarning }: CouponFormProps) {
     return (
       <div
         role="status"
-        className="mt-4 flex items-start gap-3 rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground"
+        className="mt-4 flex items-start gap-3 rounded-md bg-secondary px-3 py-2 text-sm text-secondary-foreground"
       >
         <CircleCheckIcon
           aria-hidden="true"
@@ -499,74 +501,69 @@ function OrderSummary({
   const itemWord = itemCount === 1 ? "item" : "items"
 
   return (
-    <section
-      aria-labelledby="summary-heading"
-      className="rounded-xl border bg-card p-5 text-card-foreground lg:sticky lg:top-32"
-    >
-      <h2 id="summary-heading" className="text-lg font-semibold">
-        Order summary
-      </h2>
-      <dl className="mt-4 flex flex-col gap-3 text-sm tabular-nums">
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">
-            Subtotal ({itemCount} {itemWord})
-          </dt>
-          <dd className="font-medium">{formatPrice(subtotal)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-          <dt className="text-muted-foreground">Shipping</dt>
-          <dd className="font-medium">
-            {shippingFee === 0 ? "Free" : formatPrice(shippingFee)}
-          </dd>
-        </div>
-        {appliedCoupon && (
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">
-              Discount ({appliedCoupon.code})
-            </dt>
-            <dd className="font-medium text-primary">
-              -{formatPrice(appliedCoupon.discount)}
-            </dd>
-          </div>
-        )}
-        <div className="flex justify-between gap-4 border-t pt-3 text-base">
-          <dt className="font-semibold">Total</dt>
-          <dd className="font-semibold">{formatPrice(total)}</dd>
-        </div>
-      </dl>
-
-      <CouponForm appliedCoupon={appliedCoupon} couponWarning={couponWarning} />
-
-      {amountToFreeShipping > 0 && (
-        <p className="mt-4 rounded-lg bg-secondary px-3 py-2 text-sm text-secondary-foreground">
-          Add {formatPrice(amountToFreeShipping)} more to get free shipping.
-        </p>
-      )}
-
-      {hasStockProblem ? (
-        <p className="mt-4 text-sm text-destructive">
-          Fix the items marked above to check out.
-        </p>
-      ) : (
-        <Link
-          to="/checkout"
-          className={cn(
-            buttonVariants(),
-            buttonSizeStyle,
-            "mt-5 h-12 w-full text-base"
-          )}
+    <section aria-labelledby="summary-heading" className="lg:sticky lg:top-32">
+      <Receipt>
+        <h2
+          id="summary-heading"
+          className="mb-4 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
         >
-          Go to checkout
-          <ArrowRightIcon aria-hidden="true" />
-        </Link>
-      )}
+          Order summary
+        </h2>
+        <dl>
+          <ReceiptRow
+            label={`Subtotal (${itemCount} ${itemWord})`}
+            value={formatPrice(subtotal)}
+          />
+          <ReceiptRow
+            label="Shipping"
+            value={shippingFee === 0 ? "Free" : formatPrice(shippingFee)}
+          />
+          {appliedCoupon && (
+            <ReceiptRow
+              label={`Discount (${appliedCoupon.code})`}
+              value={`−${formatPrice(appliedCoupon.discount)}`}
+              isSaving
+            />
+          )}
+          <ReceiptTotal label="Total" value={formatPrice(total)} />
+        </dl>
+
+        <CouponForm
+          appliedCoupon={appliedCoupon}
+          couponWarning={couponWarning}
+        />
+
+        {amountToFreeShipping > 0 && (
+          <p className="mt-4 rounded-md bg-secondary px-3 py-2 text-sm text-secondary-foreground">
+            Add {formatPrice(amountToFreeShipping)} more to get free shipping.
+          </p>
+        )}
+
+        {hasStockProblem ? (
+          <p className="mt-4 text-sm text-destructive">
+            Fix the items marked above to check out.
+          </p>
+        ) : (
+          <Link
+            to="/checkout"
+            className={cn(
+              buttonVariants(),
+              buttonSizeStyle,
+              "mt-5 h-12 w-full text-base"
+            )}
+          >
+            Go to checkout
+            <ArrowRightIcon aria-hidden="true" />
+          </Link>
+        )}
+      </Receipt>
     </section>
   )
 }
 
 function EmptyCart() {
   return (
-    <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-14 text-center">
+    <div className="flex flex-col items-center border border-dashed px-6 py-16 text-center">
       <ShoppingBagIcon
         aria-hidden="true"
         className="size-10 text-muted-foreground"
@@ -599,20 +596,21 @@ export default function Cart({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">Your cart</h1>
-      {itemCount > 0 && (
-        <p className="mt-1 text-muted-foreground tabular-nums">
-          {itemCount} {itemWord} from {shopGroups.length}{" "}
-          {shopGroups.length === 1 ? "shop" : "shops"}
-        </p>
-      )}
+      <PageHeader
+        title="Your cart"
+        description={
+          itemCount > 0
+            ? `${itemCount} ${itemWord} from ${shopGroups.length} ${shopGroups.length === 1 ? "shop" : "shops"}`
+            : undefined
+        }
+      />
 
       <div className="mt-6 md:mt-8">
         {shopGroups.length === 0 ? (
           <EmptyCart />
         ) : (
-          <div className="grid items-start gap-6 lg:grid-cols-3 lg:gap-8">
-            <div className="flex flex-col gap-4 lg:col-span-2">
+          <div className="grid items-start gap-6 lg:grid-cols-[1fr_24rem] lg:gap-10">
+            <div className="flex flex-col gap-4">
               {shopGroups.map((group) => (
                 <ShopGroupCard key={group.vendorId} group={group} />
               ))}

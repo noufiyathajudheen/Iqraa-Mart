@@ -36,7 +36,7 @@ import {
   type FilterChoice,
   type ProductListing,
 } from "~/lib/product-listing"
-import { buttonSizeStyle } from "~/lib/styles"
+import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 
 const checkboxRowStyle =
@@ -61,7 +61,9 @@ function ChoiceGroup({
 
   return (
     <fieldset>
-      <legend className="mb-1 text-sm font-medium">{legend}</legend>
+      <legend className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        {legend}
+      </legend>
       {choices.map((choice) => (
         <label key={choice.value} className={checkboxRowStyle}>
           <input
@@ -90,7 +92,7 @@ function FilterFields({ listing, showCategoryFilter }: FilterFieldsProps) {
   const [searchParams] = useSearchParams()
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col divide-y *:py-5 *:first:pt-0">
       {searchParams.has("q") && (
         <input type="hidden" name="q" value={searchParams.get("q") ?? ""} />
       )}
@@ -117,7 +119,9 @@ function FilterFields({ listing, showCategoryFilter }: FilterFieldsProps) {
         selectedValues={searchParams.getAll("shop")}
       />
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Price</legend>
+        <legend className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Price
+        </legend>
         <div className="flex items-center gap-2">
           <label className="flex-1">
             <span className="sr-only">Minimum price</span>
@@ -149,7 +153,9 @@ function FilterFields({ listing, showCategoryFilter }: FilterFieldsProps) {
         </div>
       </fieldset>
       <fieldset>
-        <legend className="mb-1 text-sm font-medium">Availability</legend>
+        <legend className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          Availability
+        </legend>
         <label className={checkboxRowStyle}>
           <input
             type="checkbox"
@@ -213,8 +219,8 @@ function DesktopFilters({ listing, showCategoryFilter }: FilterFieldsProps) {
       className="hidden lg:block"
     >
       <FilterFields listing={listing} showCategoryFilter={showCategoryFilter} />
-      <div className="mt-6 flex items-center gap-4">
-        <Button type="submit" variant="secondary" className={buttonSizeStyle}>
+      <div className="flex items-center gap-4 border-t pt-5">
+        <Button type="submit" variant="outline" className={buttonSizeStyle}>
           Apply price
         </Button>
         <Link
@@ -384,7 +390,7 @@ export function ListingPagination({ page, pageCount }: ListingPaginationProps) {
               aria-label={`Page ${number}`}
               className={cn(
                 linkStyle,
-                "tabular-nums aria-[current=page]:bg-secondary aria-[current=page]:text-secondary-foreground"
+                "tabular-nums aria-[current=page]:bg-foreground aria-[current=page]:text-background"
               )}
             >
               {number}
@@ -425,15 +431,15 @@ export function ProductListingView({
   const productWord = listing.totalCount === 1 ? "product" : "products"
 
   return (
-    <div className="lg:grid lg:grid-cols-4 lg:gap-8">
-      <aside className="lg:col-span-1">
+    <div className="lg:grid lg:grid-cols-[15rem_1fr] lg:gap-10">
+      <aside>
         <DesktopFilters
           listing={listing}
           showCategoryFilter={showCategoryFilter}
         />
       </aside>
 
-      <section aria-label="Products" className="lg:col-span-3">
+      <section aria-label="Products" className="min-w-0">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <p
             role="status"
@@ -451,7 +457,7 @@ export function ProductListingView({
         </div>
 
         {listing.products.length === 0 ? (
-          <div className="rounded-xl border border-dashed p-8 text-center">
+          <div className="border border-dashed px-6 py-12 text-center">
             <h2 className="text-lg font-medium">
               No products match these filters
             </h2>
@@ -469,7 +475,8 @@ export function ProductListingView({
           <div
             aria-busy={isUpdating}
             className={cn(
-              "grid grid-cols-2 gap-3 transition-opacity sm:gap-4 md:grid-cols-3",
+              productGridStyle,
+              "transition-opacity md:grid-cols-3",
               isUpdating && "opacity-60"
             )}
           >

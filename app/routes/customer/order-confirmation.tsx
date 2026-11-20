@@ -11,6 +11,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { DemoPaymentStatus } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/order-confirmation"
+import { Receipt, ReceiptRow, ReceiptTotal } from "~/components/shared/receipt"
 
 type OrderLine = {
   key: string
@@ -117,7 +118,7 @@ export default function OrderConfirmation({
             "flex size-12 shrink-0 items-center justify-center rounded-full",
             isPending
               ? "bg-accent text-accent-foreground"
-              : "bg-secondary text-primary"
+              : "bg-primary text-primary-foreground"
           )}
         >
           {isPending ? (
@@ -136,7 +137,7 @@ export default function OrderConfirmation({
         </div>
       </div>
 
-      <dl className="mt-8 grid gap-4 rounded-xl border bg-card p-5 text-sm text-card-foreground sm:grid-cols-3">
+      <dl className="mt-8 grid gap-4 border-y py-4 text-sm sm:grid-cols-3 sm:gap-0 sm:divide-x sm:*:px-5 sm:*:first:pl-0">
         <div>
           <dt className="text-muted-foreground">Order ID</dt>
           <dd className="mt-1 text-base font-semibold tabular-nums">
@@ -157,79 +158,69 @@ export default function OrderConfirmation({
         </div>
       </dl>
 
-      <section
-        aria-labelledby="items-heading"
-        className="mt-6 rounded-xl border bg-card p-5 text-card-foreground"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="items-heading" className="text-lg font-semibold">
-            Items
-          </h2>
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <PackageIcon aria-hidden="true" className="size-4" />
-            Estimated delivery by {loaderData.estimatedDelivery}
-          </p>
-        </div>
-        <ul className="mt-4 divide-y">
-          {orderLines.map((line) => (
-            <li key={line.key} className="flex gap-3 py-3">
-              <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-                <img
-                  src={line.imageUrl}
-                  alt=""
-                  className="size-full object-cover"
-                />
-              </div>
-              <div className="min-w-0 flex-1 text-sm">
-                <p className="font-medium">{line.name}</p>
-                <p className="text-muted-foreground">
-                  {line.variant && `${line.variant} · `}Qty {line.quantity}
+      <Receipt className="mt-6">
+        <section aria-labelledby="items-heading">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="items-heading" className="text-base font-semibold">
+              Items
+            </h2>
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <PackageIcon aria-hidden="true" className="size-4" />
+              Estimated delivery by {loaderData.estimatedDelivery}
+            </p>
+          </div>
+          <ul className="mt-4 divide-y">
+            {orderLines.map((line) => (
+              <li key={line.key} className="flex gap-3 py-3">
+                <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-muted">
+                  <img
+                    src={line.imageUrl}
+                    alt=""
+                    className="size-full object-cover"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-medium">{line.name}</p>
+                  <p className="text-muted-foreground">
+                    {line.variant && `${line.variant} · `}Qty {line.quantity}
+                  </p>
+                  <p className="text-muted-foreground">
+                    Sold by {line.vendorName}
+                  </p>
+                </div>
+                <p className="text-sm font-medium tabular-nums">
+                  {formatPrice(line.lineTotal)}
                 </p>
-                <p className="text-muted-foreground">
-                  Sold by {line.vendorName}
-                </p>
-              </div>
-              <p className="text-sm font-medium tabular-nums">
-                {formatPrice(line.lineTotal)}
-              </p>
-            </li>
-          ))}
-        </ul>
+              </li>
+            ))}
+          </ul>
 
-        <dl className="mt-2 flex flex-col gap-3 border-t pt-4 text-sm tabular-nums">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Subtotal</dt>
-            <dd className="font-medium">{formatPrice(order.subtotal)}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Delivery</dt>
-            <dd className="font-medium">
-              {order.deliveryFee === 0
-                ? "Free"
-                : formatPrice(order.deliveryFee)}
-            </dd>
-          </div>
-          {order.couponCode && (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">
-                Discount ({order.couponCode})
-              </dt>
-              <dd className="font-medium text-primary">
-                -{formatPrice(order.discount)}
-              </dd>
-            </div>
-          )}
-          <div className="flex justify-between gap-4 border-t pt-3 text-base">
-            <dt className="font-semibold">Total</dt>
-            <dd className="font-semibold">{formatPrice(order.total)}</dd>
-          </div>
-        </dl>
-      </section>
+          <dl className="mt-2 border-t border-dashed pt-3">
+            <ReceiptRow label="Subtotal" value={formatPrice(order.subtotal)} />
+            <ReceiptRow
+              label="Delivery"
+              value={
+                order.deliveryFee === 0
+                  ? "Free"
+                  : formatPrice(order.deliveryFee)
+              }
+            />
+            {order.couponCode && (
+              <ReceiptRow
+                label={`Discount (${order.couponCode})`}
+                value={`−${formatPrice(order.discount)}`}
+                isSaving
+              />
+            )}
+            <ReceiptTotal label="Total" value={formatPrice(order.total)} />
+          </dl>
+        </section>
+      </Receipt>
 
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
         <section
           aria-labelledby="address-heading"
-          className="rounded-xl border bg-card p-5 text-sm text-card-foreground"
+          className="rounded-md border bg-card p-5 text-sm text-card-foreground"
         >
           <h2 id="address-heading" className="text-base font-semibold">
             Delivery address
@@ -250,7 +241,7 @@ export default function OrderConfirmation({
         </section>
         <section
           aria-labelledby="details-heading"
-          className="rounded-xl border bg-card p-5 text-sm text-card-foreground"
+          className="rounded-md border bg-card p-5 text-sm text-card-foreground"
         >
           <h2 id="details-heading" className="text-base font-semibold">
             Delivery and payment

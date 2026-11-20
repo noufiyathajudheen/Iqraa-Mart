@@ -32,7 +32,8 @@ import {
   getPercentOff,
   toProductCardData,
 } from "~/lib/products.server"
-import { buttonSizeStyle } from "~/lib/styles"
+import { ReceiptRow } from "~/components/shared/receipt"
+import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import type { ProductOption } from "~/lib/types"
 import { cn, formatDate } from "~/lib/utils"
 import type { action as cartAction } from "~/routes/customer/cart"
@@ -148,7 +149,7 @@ function ProductGallery({ images, productName }: ProductGalleryProps) {
 
   return (
     <div>
-      <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+      <div className="relative aspect-square overflow-hidden rounded-md border bg-muted">
         <img
           src={images[currentIndex]}
           alt={
@@ -189,7 +190,7 @@ function ProductGallery({ images, productName }: ProductGalleryProps) {
               onClick={() => setCurrentIndex(index)}
               aria-label={`Show photo ${index + 1} of ${images.length}`}
               aria-pressed={index === currentIndex}
-              className="size-16 cursor-pointer overflow-hidden rounded-lg border-2 border-transparent bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-primary sm:size-20"
+              className="size-16 cursor-pointer overflow-hidden rounded-sm border-2 border-transparent bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:border-primary sm:size-20"
             >
               <img src={image} alt="" className="size-full object-cover" />
             </button>
@@ -241,7 +242,7 @@ function OptionPicker({ option }: { option: ProductOption }) {
               defaultChecked={index === 0}
               className="peer sr-only"
             />
-            <span className="flex h-11 min-w-11 items-center justify-center rounded-lg border px-4 text-sm transition-colors peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring pointer-fine:hover:bg-secondary pointer-fine:peer-checked:hover:bg-primary">
+            <span className="flex h-11 min-w-11 items-center justify-center rounded-md border border-input bg-card px-4 text-sm transition-colors peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring pointer-fine:hover:border-foreground/40 pointer-fine:peer-checked:hover:border-foreground">
               {value}
             </span>
           </label>
@@ -271,14 +272,14 @@ function QuantityPicker({
   }
 
   const stepButtonStyle =
-    "flex size-11 cursor-pointer items-center justify-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40 pointer-fine:hover:bg-secondary"
+    "flex size-11 cursor-pointer items-center justify-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-40 pointer-fine:hover:bg-muted"
 
   return (
     <div>
       <label htmlFor="quantity" className="mb-2 block text-sm font-medium">
         Quantity
       </label>
-      <div className="inline-flex items-center rounded-lg border">
+      <div className="inline-flex items-center rounded-md border border-input bg-card">
         <button
           type="button"
           onClick={() => onChange(quantity - 1)}
@@ -381,7 +382,7 @@ function BuyBox({ productId, stock, options }: BuyBoxProps) {
           form="buy-form"
           name="intent"
           value="buy-now"
-          variant="secondary"
+          variant="outline"
           disabled={!isInStock || isAdding || isBuying}
           className={cn(buttonSizeStyle, "h-12 w-full text-base sm:flex-1")}
         >
@@ -412,43 +413,38 @@ function VendorCard({ vendor }: VendorCardProps) {
   const productWord = vendor.productCount === 1 ? "product" : "products"
 
   return (
-    <section
-      aria-labelledby="vendor-heading"
-      className="rounded-xl border bg-card p-5 text-card-foreground"
-    >
-      <p className="text-sm text-muted-foreground">Sold by</p>
-      <h2 id="vendor-heading" className="mt-0.5 text-lg font-semibold">
-        {vendor.name}
+    <section aria-labelledby="vendor-heading" className="border-t pt-4">
+      <h2 id="vendor-heading" className="text-lg font-semibold">
+        Sold by {vendor.name}
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">{vendor.description}</p>
-      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-        <div>
-          <dt className="text-muted-foreground">Rating</dt>
-          <dd className="mt-0.5 flex items-center gap-1 font-medium tabular-nums">
-            <StarIcon
-              aria-hidden="true"
-              className="size-4 fill-accent text-accent"
-            />
-            {vendor.rating.toFixed(1)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Location</dt>
-          <dd className="mt-0.5 flex items-center gap-1 font-medium">
-            <MapPinIcon aria-hidden="true" className="size-4" />
-            {vendor.location}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Selling since</dt>
-          <dd className="mt-0.5 font-medium">{formatDate(vendor.joinedOn)}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Products</dt>
-          <dd className="mt-0.5 font-medium tabular-nums">
-            {vendor.productCount} {productWord}
-          </dd>
-        </div>
+      <dl className="mt-4">
+        <ReceiptRow
+          label="Rating"
+          value={
+            <span className="inline-flex items-center gap-1">
+              <StarIcon
+                aria-hidden="true"
+                className="size-4 fill-accent text-accent"
+              />
+              {vendor.rating.toFixed(1)}
+            </span>
+          }
+        />
+        <ReceiptRow
+          label="Location"
+          value={
+            <span className="inline-flex items-center gap-1">
+              <MapPinIcon aria-hidden="true" className="size-4" />
+              {vendor.location}
+            </span>
+          }
+        />
+        <ReceiptRow label="Selling since" value={formatDate(vendor.joinedOn)} />
+        <ReceiptRow
+          label="Products"
+          value={`${vendor.productCount} ${productWord}`}
+        />
       </dl>
       <Link
         to={`/store/${vendor.slug}`}
@@ -531,7 +527,7 @@ export default function ProductDetails({ loaderData }: Route.ComponentProps) {
               size="large"
             />
             {product.percentOff > 0 && (
-              <span className="rounded-full bg-accent px-2.5 py-1 text-sm font-semibold text-accent-foreground tabular-nums">
+              <span className="rounded-sm bg-accent px-2 py-1 text-sm font-semibold text-accent-foreground tabular-nums">
                 {product.percentOff}% off
               </span>
             )}
@@ -555,11 +551,11 @@ export default function ProductDetails({ loaderData }: Route.ComponentProps) {
         <section aria-labelledby="related-heading" className="mt-14 md:mt-20">
           <h2
             id="related-heading"
-            className="mb-4 text-2xl font-semibold tracking-tight md:mb-6"
+            className="mb-5 text-2xl font-semibold tracking-tight md:mb-6"
           >
             You might also like
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+          <div className={cn(productGridStyle, "lg:grid-cols-4")}>
             {relatedProducts.map((relatedProduct) => (
               <ProductCard key={relatedProduct.id} product={relatedProduct} />
             ))}

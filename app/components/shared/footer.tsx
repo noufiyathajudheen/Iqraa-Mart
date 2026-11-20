@@ -28,13 +28,15 @@ type FooterColumnProps = {
 function FooterColumn({ title, links }: FooterColumnProps) {
   return (
     <div>
-      <h2 className="mb-2 text-sm font-medium">{title}</h2>
+      <h2 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h2>
       <ul>
         {links.map((link) => (
           <li key={link.to}>
             <Link
               to={link.to}
-              className="flex min-h-11 w-fit items-center rounded-sm text-sm text-muted-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:text-foreground md:min-h-8 pointer-fine:hover:text-foreground"
+              className="flex min-h-11 w-fit items-center rounded-sm text-sm text-foreground/80 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:text-primary md:min-h-8 pointer-fine:hover:text-primary"
             >
               {link.label}
             </Link>
@@ -56,10 +58,10 @@ export function Footer({ demoRole }: { demoRole: UserRole }) {
   }
 
   return (
-    <footer className="border-t bg-secondary text-foreground">
+    <footer className="border-t bg-background text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 md:grid-cols-[2fr_3fr] md:py-14">
         <div>
-          <Logo className="md:text-2xl" />
+          <Logo />
           <p className="mt-3 max-w-xs text-sm text-balance text-muted-foreground">
             Many independent shops, one place to buy.
           </p>

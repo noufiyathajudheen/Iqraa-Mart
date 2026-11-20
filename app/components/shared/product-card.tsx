@@ -12,26 +12,33 @@ import { cn } from "~/lib/utils"
 type ProductCardProps = {
   product: ProductCardData
   headingLevel?: "h2" | "h3"
+  className?: string
 }
 
 export function ProductCard({
   product,
   headingLevel = "h3",
+  className,
 }: ProductCardProps) {
   const Heading = headingLevel
   const productUrl = `/product/${product.slug}`
 
   return (
-    <article className="group relative flex flex-col rounded-xl border bg-card p-2 text-card-foreground outline-offset-2 outline-ring has-[a.product-link:focus-visible]:outline-2 sm:p-3">
-      <div className="relative aspect-square overflow-hidden rounded-lg bg-muted">
+    <article
+      className={cn(
+        "group relative flex flex-col rounded-md outline-offset-4 outline-ring has-[a.product-link:focus-visible]:outline-2",
+        className
+      )}
+    >
+      <div className="relative aspect-square overflow-hidden rounded-md bg-muted">
         <img
           src={product.imageUrl}
           alt=""
           loading="lazy"
-          className="size-full object-cover transition-transform duration-500 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-105"
+          className="size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-[1.03]"
         />
         {product.percentOff > 0 && (
-          <span className="absolute top-2 left-2 rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
+          <span className="absolute top-2 left-2 rounded-sm bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
             {product.percentOff}% off
           </span>
         )}
@@ -42,8 +49,8 @@ export function ProductCard({
         />
       </div>
 
-      <div className="flex flex-1 flex-col px-1 pt-3">
-        <Heading className="text-sm font-medium sm:text-base">
+      <div className="flex flex-1 flex-col pt-3">
+        <Heading className="line-clamp-2 text-sm font-medium sm:text-base">
           <Link
             to={productUrl}
             className="product-link outline-none after:absolute after:inset-0"
@@ -51,22 +58,23 @@ export function ProductCard({
             {product.name}
           </Link>
         </Heading>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
           <span className="sr-only">Sold by </span>
-          {product.vendorName}
+          <span className="truncate">{product.vendorName}</span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <StarIcon
+              aria-hidden="true"
+              className="size-3.5 fill-accent text-accent"
+            />
+            <span className="sr-only">Rated</span>
+            {product.rating.toFixed(1)}
+            <span className="sr-only">out of 5,</span>
+            <span>({product.reviewCount})</span>
+            <span className="sr-only">reviews</span>
+          </span>
         </p>
-        <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground tabular-nums">
-          <StarIcon
-            aria-hidden="true"
-            className="size-4 fill-accent text-accent"
-          />
-          <span className="sr-only">Rated</span>
-          {product.rating.toFixed(1)}
-          <span className="sr-only">out of 5,</span>
-          <span>({product.reviewCount})</span>
-          <span className="sr-only">reviews</span>
-        </p>
-        <div className="mt-1 mb-3">
+        <div className="mt-2 mb-3">
           <Price
             price={product.price}
             oldPrice={product.oldPrice}

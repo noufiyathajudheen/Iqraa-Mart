@@ -5,14 +5,24 @@ import {
   Scripts,
   ScrollRestoration,
   isRouteErrorResponse,
+  useRouteLoaderData,
 } from "react-router"
 
 import type { Route } from "./+types/root"
 import "./app.css"
 
+export function loader({ request }: Route.LoaderArgs) {
+  const cookieHeader = request.headers.get("Cookie") ?? ""
+  const isDark = cookieHeader.includes("theme=dark")
+  return { theme: isDark ? "dark" : "light" }
+}
+
 export function Layout({ children }: { children: React.ReactNode }) {
+  const rootData = useRouteLoaderData<typeof loader>("root")
+  const themeClass = rootData?.theme === "dark" ? "dark" : ""
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={themeClass} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -49,11 +59,22 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="container mx-auto p-4 pt-16">
-      <h1>{message}</h1>
-      <p>{details}</p>
+    <main className="mx-auto max-w-3xl px-4 py-16 md:py-24">
+      <p className="text-sm font-medium text-destructive tabular-nums">
+        {message}
+      </p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight">
+        Something went wrong
+      </h1>
+      <p className="mt-3 text-muted-foreground">{details}</p>
+      <a
+        href="/"
+        className="mt-6 inline-flex h-11 items-center rounded-md bg-primary px-5 text-sm font-medium text-primary-foreground"
+      >
+        Back to the store
+      </a>
       {stack && (
-        <pre className="w-full overflow-x-auto p-4">
+        <pre className="mt-8 w-full overflow-x-auto rounded-lg border bg-muted p-4 text-xs">
           <code>{stack}</code>
         </pre>
       )}

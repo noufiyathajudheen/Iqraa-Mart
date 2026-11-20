@@ -1,22 +1,9 @@
-import {
-  ArrowRightIcon,
-  ClockIcon,
-  IndianRupeeIcon,
-  PackageIcon,
-  ReceiptTextIcon,
-  WalletIcon,
-  type LucideIcon,
-} from "lucide-react"
+import { ArrowRightIcon } from "lucide-react"
 import { data, Link } from "react-router"
 
+import { PageHeader } from "~/components/shared/page-header"
+import { Receipt, ReceiptRow, ReceiptTotal } from "~/components/shared/receipt"
 import { buttonVariants } from "~/components/ui/button"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "~/components/ui/card"
 import { vendorSalesByMonth, vendorStatsList } from "~/lib/mock-data/dashboard"
 import { orderList } from "~/lib/mock-data/orders"
 import { productList } from "~/lib/mock-data/products"
@@ -100,61 +87,54 @@ export function meta() {
   return [{ title: "Vendor dashboard | Iqraa Mart" }]
 }
 
-type StatCardProps = {
+type StatItemProps = {
   label: string
   value: string
   note: string
-  icon: LucideIcon
   isHighlighted?: boolean
   linkTo?: string
   linkLabel?: string
 }
 
-function StatCard({
+function StatItem({
   label,
   value,
   note,
-  icon: Icon,
   isHighlighted = false,
   linkTo,
   linkLabel,
-}: StatCardProps) {
+}: StatItemProps) {
   return (
-    <Card className="h-full gap-3">
-      <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">
-          {label}
-        </CardTitle>
-        <CardAction>
+    <li className="relative flex flex-col border-t py-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-ring">
+      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+        {isHighlighted && (
           <span
             aria-hidden="true"
-            className={cn(
-              "flex size-9 items-center justify-center rounded-md",
-              isHighlighted
-                ? "bg-accent text-accent-foreground"
-                : "bg-secondary text-secondary-foreground"
-            )}
-          >
-            <Icon className="size-5" />
-          </span>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="flex flex-1 flex-col">
-        <p className="text-2xl font-semibold tracking-tight tabular-nums">
-          {value}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">{note}</p>
-        {linkTo && linkLabel && (
+            className="size-2 rounded-full bg-foreground"
+          />
+        )}
+        {linkTo && linkLabel ? (
           <Link
             to={linkTo}
-            className="mt-auto inline-flex min-h-11 items-center gap-1 self-start pt-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="font-medium text-primary outline-none after:absolute after:inset-0 pointer-fine:hover:underline"
           >
-            {linkLabel}
-            <ArrowRightIcon aria-hidden="true" className="size-4" />
+            {label}
           </Link>
+        ) : (
+          label
         )}
-      </CardContent>
-    </Card>
+        {linkTo && (
+          <ArrowRightIcon
+            aria-hidden="true"
+            className="size-3.5 text-primary"
+          />
+        )}
+      </p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
+        {value}
+      </p>
+      <p className="mt-0.5 text-sm text-muted-foreground">{note}</p>
+    </li>
   )
 }
 
@@ -181,69 +161,81 @@ export default function VendorDashboard({ loaderData }: Route.ComponentProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-        Welcome back, {loaderData.ownerFirstName}
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Here's how {loaderData.shopName} is doing.
-      </p>
+    <div className="mx-auto w-full max-w-7xl px-4 py-6 md:px-6 md:py-8">
+      <PageHeader
+        title={`Welcome back, ${loaderData.ownerFirstName}`}
+        description={`Here's how ${loaderData.shopName} is doing.`}
+      />
 
-      <ul
-        aria-label="Shop summary"
-        className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5"
-      >
-        <li>
-          <StatCard
-            label="Total sales"
-            value={formatPrice(loaderData.totalSales)}
-            note={`${formatPrice(loaderData.salesThisMonth)} so far this month`}
-            icon={IndianRupeeIcon}
-          />
-        </li>
-        <li>
-          <StatCard
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_22rem] lg:gap-10">
+        <Receipt title="Money so far" className="lg:col-start-2">
+          <dl>
+            <ReceiptRow
+              label="Total sales"
+              value={formatPrice(loaderData.totalSales)}
+            />
+            <ReceiptRow
+              label={`Commission (${loaderData.commissionRate}%)`}
+              value={`−${formatPrice(loaderData.totalSales - loaderData.earnings)}`}
+            />
+            <ReceiptTotal
+              label="Your earnings"
+              value={formatPrice(loaderData.earnings)}
+            />
+            <ReceiptRow
+              label="Waiting to be paid out"
+              value={formatPrice(loaderData.pendingPayout)}
+            />
+          </dl>
+          <Link
+            to="/vendor/payouts"
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              buttonSizeStyle,
+              "mt-5 w-full"
+            )}
+          >
+            View payouts
+          </Link>
+        </Receipt>
+        <ul
+          aria-label="Shop summary"
+          className="grid grid-cols-2 gap-x-6 lg:order-first"
+        >
+          <StatItem
             label="Orders"
             value={formatCount(loaderData.orderCount)}
             note={`${pluralize(loaderData.ordersThisMonth, "order")} so far this month`}
-            icon={ReceiptTextIcon}
             linkTo="/vendor/orders"
             linkLabel="View orders"
           />
-        </li>
-        <li>
-          <StatCard
+          <StatItem
+            label="Pending orders"
+            value={formatCount(loaderData.pendingOrderCount)}
+            note={pendingNote}
+            isHighlighted={hasPendingOrders}
+            linkTo={hasPendingOrders ? "/vendor/orders" : undefined}
+            linkLabel="Review pending orders"
+          />
+          <StatItem
             label="Products"
             value={formatCount(loaderData.productCount)}
             note={getStockNote(
               loaderData.outOfStockCount,
               loaderData.lowStockCount
             )}
-            icon={PackageIcon}
             linkTo="/vendor/products"
             linkLabel="Manage products"
           />
-        </li>
-        <li>
-          <StatCard
-            label="Pending orders"
-            value={formatCount(loaderData.pendingOrderCount)}
-            note={pendingNote}
-            icon={ClockIcon}
-            isHighlighted={hasPendingOrders}
-            linkTo={hasPendingOrders ? "/vendor/orders" : undefined}
-            linkLabel="Review pending orders"
+          <StatItem
+            label="Sales this month"
+            value={formatPrice(loaderData.salesThisMonth)}
+            note="Before commission"
+            linkTo="/vendor/earnings"
+            linkLabel="See earnings"
           />
-        </li>
-        <li>
-          <StatCard
-            label="Earnings"
-            value={formatPrice(loaderData.earnings)}
-            note={`After ${loaderData.commissionRate}% commission. ${formatPrice(loaderData.pendingPayout)} waiting to be paid out.`}
-            icon={WalletIcon}
-          />
-        </li>
-      </ul>
+        </ul>
+      </div>
     </div>
   )
 }

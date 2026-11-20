@@ -1,3 +1,5 @@
+import { PageHeader } from "~/components/shared/page-header"
+
 type PagePlaceholderProps = {
   title: string
 }
@@ -5,10 +7,7 @@ type PagePlaceholderProps = {
 export function PagePlaceholder({ title }: PagePlaceholderProps) {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-10 md:py-14">
-      <h1 className="text-2xl font-medium tracking-tight">{title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">
-        This page is coming soon.
-      </p>
+      <PageHeader title={title} description="This page is coming soon." />
     </div>
   )
 }

@@ -8,7 +8,7 @@ import { cn } from "~/lib/utils"
 const chipStyle = cn(
   buttonVariants({ variant: "outline" }),
   buttonSizeStyle,
-  "rounded-full aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+  "h-10 rounded-md aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
 )
 
 type CategoryFilterProps = {

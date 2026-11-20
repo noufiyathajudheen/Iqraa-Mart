@@ -5,9 +5,10 @@ import { ProductCard } from "~/components/shared/product-card"
 import { buttonVariants } from "~/components/ui/button"
 import { categoryList } from "~/lib/mock-data/categories"
 import { getApprovedProducts, toProductCardData } from "~/lib/products.server"
-import { buttonSizeStyle } from "~/lib/styles"
+import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import { cn, formatDate } from "~/lib/utils"
 import type { Route } from "./+types/new-arrivals"
+import { PageHeader } from "~/components/shared/page-header"
 
 const newArrivalCount = 12
 
@@ -62,7 +63,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 function EmptyNewArrivals() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No new arrivals yet</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         When shops add new products, they will show up here first.
@@ -96,8 +97,7 @@ export default function NewArrivals({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <h1 className="text-3xl font-semibold tracking-tight">New arrivals</h1>
-      <p className="mt-1 text-muted-foreground">{description}</p>
+      <PageHeader title="New arrivals" description={description} />
 
       {categories.length > 0 && (
         <div className="mt-6">
@@ -117,19 +117,23 @@ export default function NewArrivals({ loaderData }: Route.ComponentProps) {
           <ul
             aria-busy={isLoading}
             className={cn(
-              "grid grid-cols-2 gap-3 transition-opacity sm:gap-4 md:grid-cols-3 lg:grid-cols-4",
+              productGridStyle,
+              "transition-opacity md:grid-cols-3 lg:grid-cols-4",
               isLoading && "opacity-60"
             )}
           >
             {newArrivals.map((item) => (
-              <li key={item.product.id} className="flex flex-col gap-2">
-                <p className="px-1 text-sm text-muted-foreground">
+              <li key={item.product.id} className="flex flex-col">
+                <p className="pb-2 text-xs text-muted-foreground">
                   Added{" "}
                   <time dateTime={item.addedOn}>
                     {formatDate(item.addedOn)}
                   </time>
                 </p>
-                <ProductCard product={item.product} />
+                <ProductCard
+                  product={item.product}
+                  className="flex-1 border-0"
+                />
               </li>
             ))}
           </ul>

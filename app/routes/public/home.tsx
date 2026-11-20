@@ -18,7 +18,7 @@ import { couponList } from "~/lib/mock-data/coupons"
 import { vendorList } from "~/lib/mock-data/vendors"
 import type { ProductCardData } from "~/lib/product-listing"
 import { getApprovedProducts, toProductCardData } from "~/lib/products.server"
-import { buttonSizeStyle } from "~/lib/styles"
+import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import type { Coupon } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/home"
@@ -142,19 +142,23 @@ export function meta() {
 
 function DealIntro({ shopCount }: { shopCount: number }) {
   return (
-    <div className="dark col-span-2 flex flex-col justify-between gap-8 rounded-xl bg-background p-6 text-foreground md:p-8 lg:col-span-3 lg:row-span-2">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight text-pretty md:text-4xl lg:text-2xl xl:text-3xl">
+    <div className="flex flex-col gap-5 pb-5 md:flex-row md:items-end md:justify-between md:gap-10">
+      <div className="max-w-2xl">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">
           This week's best deals from {shopCount} independent shops
         </h1>
-        <p className="mt-4 max-w-md text-base text-muted-foreground">
+        <p className="mt-3 max-w-xl text-base text-muted-foreground">
           Every deal comes from a different shop. Add any of them to your cart
           and check out once.
         </p>
       </div>
       <Link
         to="/deals"
-        className={cn(buttonVariants(), buttonSizeStyle, "self-start")}
+        className={cn(
+          buttonVariants(),
+          buttonSizeStyle,
+          "self-start md:self-auto"
+        )}
       >
         See all deals
         <ArrowRightIcon aria-hidden="true" />
@@ -203,55 +207,49 @@ function DealCartAction({ deal, isCompact }: DealCartActionProps) {
   )
 }
 
-type DealTileProps = {
+type DealCellProps = {
   deal: ProductCardData
   isFeatured: boolean
 }
 
-function DealTile({ deal, isFeatured }: DealTileProps) {
+function DealCell({ deal, isFeatured }: DealCellProps) {
   return (
     <article
       className={cn(
-        "dark group relative isolate flex flex-col justify-end overflow-hidden rounded-xl bg-muted text-foreground outline-offset-2 outline-ring has-[a:focus-visible]:outline-2",
-        isFeatured
-          ? "col-span-2 aspect-4/5 p-5 sm:aspect-video md:p-6 lg:col-span-3 lg:row-span-2 lg:aspect-auto"
-          : "aspect-3/4 p-3 sm:aspect-square sm:p-4 lg:col-span-2 lg:aspect-auto"
+        "group relative flex flex-col rounded-md outline-offset-4 outline-ring has-[a:focus-visible]:outline-2",
+        isFeatured &&
+          "col-span-2 rounded-lg bg-muted p-4 lg:row-span-2 lg:flex-row lg:gap-6 lg:p-6"
       )}
     >
-      <img
-        src={deal.imageUrl}
-        alt=""
-        loading={isFeatured ? "eager" : "lazy"}
-        fetchPriority={isFeatured ? "high" : "auto"}
-        className="absolute inset-0 -z-10 size-full object-cover transition-transform duration-500 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-105"
-      />
-      {isFeatured && (
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 -z-10 bg-linear-to-t from-background via-background/70 via-30% to-transparent to-55%"
-        />
-      )}
-      {!isFeatured && (
-        <div className="absolute top-2 right-2 z-10 md:top-3 md:right-3">
-          <DealCartAction deal={deal} isCompact />
-        </div>
-      )}
-      <span className="absolute top-3 left-3 rounded-full bg-accent px-2.5 py-1 text-sm font-semibold text-accent-foreground tabular-nums md:top-4 md:left-4">
-        {deal.percentOff}% off
-      </span>
       <div
         className={cn(
-          "flex flex-col gap-1",
-          !isFeatured &&
-            "-m-3 bg-linear-to-t from-background from-70% to-transparent p-3 pt-10 sm:-m-4 sm:p-4 sm:pt-12"
+          "relative overflow-hidden rounded-md bg-muted",
+          isFeatured ? "aspect-4/3 lg:aspect-auto lg:flex-1" : "aspect-16/10"
+        )}
+      >
+        <img
+          src={deal.imageUrl}
+          alt=""
+          loading={isFeatured ? "eager" : "lazy"}
+          fetchPriority={isFeatured ? "high" : "auto"}
+          className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-[1.03]"
+        />
+        <span className="absolute top-2 left-2 rounded-sm bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
+          {deal.percentOff}% off
+        </span>
+      </div>
+      <div
+        className={cn(
+          "flex min-w-0 flex-col",
+          isFeatured && "lg:w-2/5 lg:shrink-0 lg:justify-center"
         )}
       >
         <h2
           className={cn(
-            "font-semibold tracking-tight",
+            "mt-3 font-semibold tracking-tight",
             isFeatured
-              ? "text-2xl lg:text-xl xl:text-2xl"
-              : "text-base sm:text-lg"
+              ? "text-xl md:text-2xl lg:mt-0"
+              : "line-clamp-1 text-sm sm:text-base"
           )}
         >
           <Link
@@ -261,20 +259,27 @@ function DealTile({ deal, isFeatured }: DealTileProps) {
             {deal.name}
           </Link>
         </h2>
-        <p className="text-xs text-foreground/85 sm:text-sm">
+        <p className="mt-1 truncate text-xs text-muted-foreground">
           <span className="sr-only">Sold by </span>
           {deal.vendorName}
           <span aria-hidden="true"> · </span>
           <span className="sr-only">, in </span>
           {deal.categoryName}
         </p>
-        <Price
-          price={deal.price}
-          oldPrice={deal.oldPrice}
-          size={isFeatured ? "large" : "medium"}
-        />
+        <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
+          <Price
+            price={deal.price}
+            oldPrice={deal.oldPrice}
+            size={isFeatured ? "large" : "medium"}
+          />
+          {!isFeatured && (
+            <div className="relative z-10 shrink-0">
+              <DealCartAction deal={deal} isCompact />
+            </div>
+          )}
+        </div>
         {isFeatured && (
-          <div className="mt-3 self-start">
+          <div className="relative z-10 mt-4 self-start">
             <DealCartAction deal={deal} isCompact={false} />
           </div>
         )}
@@ -290,7 +295,7 @@ function DealMosaic({ deals }: { deals: ProductCardData[] }) {
   if (deals.length === 0) {
     return (
       <section className="mx-auto max-w-7xl px-4 pt-6 md:pt-8">
-        <div className="dark rounded-xl bg-background p-6 text-foreground md:p-8">
+        <div>
           <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
             No deals running right now
           </h1>
@@ -315,13 +320,15 @@ function DealMosaic({ deals }: { deals: ProductCardData[] }) {
   return (
     <section
       aria-label="This week's deals"
-      className="mx-auto grid max-w-7xl grid-cols-2 gap-3 px-4 pt-6 md:gap-4 md:pt-8 lg:h-160 lg:grid-cols-10 lg:grid-rows-2"
+      className="mx-auto max-w-7xl px-4 pt-6 md:pt-8"
     >
       <DealIntro shopCount={shopCount} />
-      <DealTile deal={featuredDeal} isFeatured />
-      {otherDeals.map((deal) => (
-        <DealTile key={deal.id} deal={deal} isFeatured={false} />
-      ))}
+      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-8 md:gap-6 lg:grid-cols-4">
+        <DealCell deal={featuredDeal} isFeatured />
+        {otherDeals.map((deal) => (
+          <DealCell key={deal.id} deal={deal} isFeatured={false} />
+        ))}
+      </div>
     </section>
   )
 }
@@ -335,7 +342,7 @@ type SectionHeaderProps = {
 
 function SectionHeader({ id, title, linkLabel, linkTo }: SectionHeaderProps) {
   return (
-    <div className="mb-4 flex items-end justify-between gap-4 md:mb-6">
+    <div className="mb-5 flex items-end justify-between gap-4 md:mb-6">
       <h2 id={id} className="text-2xl font-semibold tracking-tight">
         {title}
       </h2>
@@ -377,7 +384,7 @@ function ProductSection({
         linkLabel={linkLabel}
         linkTo={linkTo}
       />
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <div className={cn(productGridStyle, "lg:grid-cols-4")}>
         {products.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}
@@ -402,13 +409,13 @@ function CategoryGrid({ categories }: { categories: CategorySummary[] }) {
         linkLabel="All products"
         linkTo="/shop"
       />
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-5">
         {categories.map((category) => (
           <li
             key={category.slug}
-            className="group relative overflow-hidden rounded-xl border bg-card text-card-foreground outline-offset-2 outline-ring last:odd:col-span-2 has-[a:focus-visible]:outline-2 sm:last:odd:col-span-1"
+            className="group relative rounded-md outline-offset-4 outline-ring last:odd:col-span-2 has-[a:focus-visible]:outline-2 sm:last:odd:col-span-1"
           >
-            <div className="aspect-4/3 overflow-hidden bg-muted">
+            <div className="aspect-4/3 overflow-hidden rounded-md bg-muted">
               <img
                 src={category.imageUrl}
                 alt=""
@@ -416,7 +423,7 @@ function CategoryGrid({ categories }: { categories: CategorySummary[] }) {
                 className="size-full object-cover transition-transform duration-500 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-105"
               />
             </div>
-            <div className="p-3">
+            <div className="pt-3">
               <h3 className="text-base font-medium">
                 <Link
                   to={`/category/${category.slug}`}
@@ -425,7 +432,7 @@ function CategoryGrid({ categories }: { categories: CategorySummary[] }) {
                   {category.name}
                 </Link>
               </h3>
-              <p className="text-sm text-muted-foreground tabular-nums">
+              <p className="text-xs text-muted-foreground tabular-nums">
                 {category.productCount}{" "}
                 {category.productCount === 1 ? "product" : "products"}
               </p>
@@ -474,7 +481,7 @@ function OfferCard({ offer }: { offer: Coupon }) {
   }
 
   return (
-    <li className="flex flex-col gap-4 rounded-xl border-2 border-dashed border-accent bg-card p-5 text-card-foreground sm:flex-row sm:items-center sm:justify-between">
+    <li className="flex flex-col gap-4 rounded-md border-2 border-dashed border-accent bg-card p-5 text-card-foreground sm:flex-row sm:items-center sm:justify-between">
       <div>
         <p className="text-2xl font-semibold tracking-tight">{discountText}</p>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -506,7 +513,7 @@ function OffersSection({ offers }: { offers: Coupon[] }) {
     >
       <h2
         id="offers-heading"
-        className="mb-4 text-2xl font-semibold tracking-tight md:mb-6"
+        className="mb-5 text-2xl font-semibold tracking-tight md:mb-6"
       >
         Offers
       </h2>
@@ -521,7 +528,7 @@ function OffersSection({ offers }: { offers: Coupon[] }) {
 
 function ShopCard({ shop }: { shop: ShopSummary }) {
   return (
-    <article className="relative flex items-center gap-3 rounded-xl border bg-card p-3 text-card-foreground outline-offset-2 outline-ring has-[a:focus-visible]:outline-2 sm:flex-col sm:items-stretch">
+    <article className="relative flex items-center gap-3 rounded-lg border bg-card p-3 text-card-foreground outline-offset-4 outline-ring has-[a:focus-visible]:outline-2 sm:flex-col sm:items-stretch">
       <div className="grid w-32 shrink-0 grid-cols-2 gap-1.5 sm:w-auto">
         {shop.imageUrls.map((imageUrl) => (
           <img
@@ -529,7 +536,7 @@ function ShopCard({ shop }: { shop: ShopSummary }) {
             src={imageUrl}
             alt=""
             loading="lazy"
-            className="aspect-square w-full rounded-md bg-muted object-cover"
+            className="aspect-square w-full rounded-sm bg-muted object-cover"
           />
         ))}
       </div>
@@ -542,7 +549,7 @@ function ShopCard({ shop }: { shop: ShopSummary }) {
             {shop.name}
           </Link>
         </h3>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1 tabular-nums">
             <StarIcon
               aria-hidden="true"
@@ -576,7 +583,7 @@ function ShopList({ shops }: { shops: ShopSummary[] }) {
       {shops.length === 0 ? (
         <p className="text-muted-foreground">No shops are open yet.</p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-3 md:gap-4 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {shops.map((shop) => (
             <ShopCard key={shop.id} shop={shop} />
           ))}
@@ -592,7 +599,7 @@ function SellPrompt() {
       aria-labelledby="sell-heading"
       className="mx-auto max-w-7xl px-4 pt-14 pb-14 md:pt-20 md:pb-20"
     >
-      <div className="flex flex-col gap-6 rounded-xl bg-secondary p-6 text-secondary-foreground md:flex-row md:items-center md:justify-between md:p-10">
+      <div className="dark flex flex-col gap-6 rounded-lg border bg-background p-6 text-foreground md:flex-row md:items-center md:justify-between md:p-10">
         <div>
           <h2
             id="sell-heading"
@@ -600,7 +607,7 @@ function SellPrompt() {
           >
             Have something to sell?
           </h2>
-          <p className="mt-2 max-w-xl text-foreground">
+          <p className="mt-2 max-w-xl text-muted-foreground">
             Open a shop, list your products and manage your orders from your own
             vendor dashboard.
           </p>

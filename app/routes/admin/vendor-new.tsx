@@ -23,10 +23,11 @@ import { requireDemoRole } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/vendor-new"
+import { PageHeader } from "~/components/shared/page-header"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const maxRate = 50
-const cardStyle = "rounded-xl border bg-card p-5 text-card-foreground md:p-6"
+const cardStyle = "rounded-lg border bg-card p-5 text-card-foreground md:p-6"
 
 type VendorFormValues = {
   shopName: string
@@ -341,17 +342,16 @@ export default function NewVendor({
         <ArrowLeftIcon aria-hidden="true" className="size-4" />
         Back to vendors
       </Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight md:text-3xl">
-        Add vendor
-      </h1>
-      <p className="mt-1 text-muted-foreground">
-        Open a shop for a seller and create their account. Saved to sample data.
-      </p>
+      <PageHeader
+        title="Add vendor"
+        description="Open a shop for a seller and create their account. Saved to sample data."
+        className="mt-2"
+      />
 
       {hasErrors && (
         <p
           role="alert"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-destructive/10 px-4 py-3 text-sm text-destructive"
+          className="mt-6 flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
           Please fix the highlighted fields and save again.

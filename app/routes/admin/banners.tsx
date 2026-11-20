@@ -34,6 +34,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { Banner, BannerPlacement, BannerStatus } from "~/lib/types"
 import { cn, formatDate } from "~/lib/utils"
 import type { Route } from "./+types/banners"
+import { PageHeader } from "~/components/shared/page-header"
 
 const placementOptions = [
   { label: "All placements", value: "all" },
@@ -230,7 +231,7 @@ function BannerCard({ banner }: { banner: BannerRow }) {
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground sm:flex-row sm:items-center sm:gap-4">
+    <li className="flex flex-col gap-3 rounded-lg border bg-card p-4 text-card-foreground sm:flex-row sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
         <BannerThumbnail banner={banner} />
         <div className="min-w-0 flex-1">
@@ -338,7 +339,7 @@ function DeleteBannerDialog({ banner }: { banner: BannerRow }) {
 
 function NoBannersYet() {
   return (
-    <div className="mt-6 rounded-xl border border-dashed p-8 text-center">
+    <div className="mt-6 border border-dashed px-6 py-12 text-center">
       <MegaphoneIcon
         aria-hidden="true"
         className="mx-auto size-8 text-muted-foreground"
@@ -360,7 +361,7 @@ function NoBannersYet() {
 
 function NoMatchingBanners() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No banners match these filters</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Try a different placement or status.
@@ -391,16 +392,10 @@ export default function AdminBanners({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-6 md:py-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Banners
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Promote sales and news on the homepage and above the store header.
-            Sample data.
-          </p>
-        </div>
+      <PageHeader
+        title="Banners"
+        description="Promote sales and news on the homepage and above the store header. Sample data."
+      >
         <Link
           to="/admin/banners/new"
           className={cn(buttonVariants(), buttonSizeStyle, "self-start")}
@@ -408,12 +403,12 @@ export default function AdminBanners({ loaderData }: Route.ComponentProps) {
           <PlusIcon aria-hidden="true" />
           Add banner
         </Link>
-      </div>
+      </PageHeader>
 
       {savedMessage && (
         <p
           role="status"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           {savedMessage}

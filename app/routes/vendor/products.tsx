@@ -48,6 +48,7 @@ import { buttonSizeStyle } from "~/lib/styles"
 import type { Product } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/products"
+import { PageHeader } from "~/components/shared/page-header"
 
 const productsPerPage = 10
 type ProductRow = {
@@ -351,7 +352,7 @@ function ProductTableRow({ product }: { product: ProductRow }) {
 
 function ProductTable({ productRows }: { productRows: ProductRow[] }) {
   return (
-    <div className="rounded-xl border bg-card text-card-foreground">
+    <div className="rounded-lg border bg-card text-card-foreground">
       <Table>
         <TableHeader>
           <TableRow>
@@ -384,7 +385,7 @@ function ProductTable({ productRows }: { productRows: ProductRow[] }) {
 
 function NoProductsYet() {
   return (
-    <div className="mt-6 rounded-xl border border-dashed p-8 text-center">
+    <div className="mt-6 border border-dashed px-6 py-12 text-center">
       <PackageIcon
         aria-hidden="true"
         className="mx-auto size-8 text-muted-foreground"
@@ -406,7 +407,7 @@ function NoProductsYet() {
 
 function NoMatchingProducts() {
   return (
-    <div className="rounded-xl border border-dashed p-8 text-center">
+    <div className="border border-dashed px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No products match your search</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Try a different name or remove a filter.
@@ -442,15 +443,10 @@ export default function VendorProducts({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-6 md:py-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">
-            Products
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Add, edit and remove the products in your store.
-          </p>
-        </div>
+      <PageHeader
+        title="Products"
+        description="Add, edit and remove the products in your store."
+      >
         <Link
           to="/vendor/products/new"
           className={cn(buttonVariants(), buttonSizeStyle, "self-start")}
@@ -458,12 +454,12 @@ export default function VendorProducts({ loaderData }: Route.ComponentProps) {
           <PlusIcon aria-hidden="true" />
           Add product
         </Link>
-      </div>
+      </PageHeader>
 
       {savedMessage && (
         <p
           role="status"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+          className="mt-6 flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
         >
           <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
           {savedMessage}
