@@ -4,6 +4,7 @@ import { data, Link, redirect, useNavigation, useSubmit } from "react-router"
 
 import { Button } from "~/components/ui/button"
 import { getPaymentMethodName } from "~/lib/cart"
+import { updateOrderPayment } from "~/lib/orders.server"
 import {
   clearCheckout,
   commitShopperSession,
@@ -106,14 +107,17 @@ export async function action({ request }: Route.ActionArgs) {
   let nextPath: string
   if (outcome === "success") {
     session.set("demoOrder", { ...order, paymentStatus: "paid" })
+    updateOrderPayment(order.id, "paid")
     clearCheckout(session)
     nextPath = "/payment/success"
   } else if (outcome === "pending") {
     session.set("demoOrder", { ...order, paymentStatus: "pending" })
+    updateOrderPayment(order.id, "pending")
     clearCheckout(session)
     nextPath = "/payment/pending"
   } else if (outcome === "failed") {
     session.set("demoOrder", { ...order, paymentStatus: "failed" })
+    updateOrderPayment(order.id, "failed")
     nextPath = "/payment/failed"
   } else {
     return data(

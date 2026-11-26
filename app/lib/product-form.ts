@@ -8,7 +8,6 @@ export type ProductFormValues = {
   price: string
   oldPrice: string
   stock: string
-  imageUrl: string
 }
 
 export type ProductFieldErrors = Record<string, string>
@@ -20,7 +19,6 @@ export const emptyProductValues: ProductFormValues = {
   price: "",
   oldPrice: "",
   stock: "",
-  imageUrl: "",
 }
 
 const maxPrice = 1000000
@@ -38,7 +36,6 @@ export function readProductForm(formData: FormData) {
     price: readText(formData, "price"),
     oldPrice: readText(formData, "oldPrice"),
     stock: readText(formData, "stock"),
-    imageUrl: readText(formData, "imageUrl"),
   }
   return values
 }
@@ -51,7 +48,6 @@ export function toProductFormValues(product: Product) {
     price: String(product.price),
     oldPrice: product.oldPrice ? String(product.oldPrice) : "",
     stock: String(product.stock),
-    imageUrl: product.imageUrl,
   }
   return values
 }
@@ -68,15 +64,6 @@ export function getStockError(stock: string) {
     return `Stock can't be more than ${maxStock}.`
   }
   return null
-}
-
-function isValidImageUrl(imageUrl: string) {
-  try {
-    const url = new URL(imageUrl)
-    return url.protocol === "https:" || url.protocol === "http:"
-  } catch {
-    return false
-  }
 }
 
 export function getProductErrors(values: ProductFormValues) {
@@ -120,12 +107,6 @@ export function getProductErrors(values: ProductFormValues) {
   const stockError = getStockError(values.stock)
   if (stockError) {
     fieldErrors.stock = stockError
-  }
-
-  if (values.imageUrl.length > 500) {
-    fieldErrors.imageUrl = "Keep the link under 500 characters."
-  } else if (!isValidImageUrl(values.imageUrl)) {
-    fieldErrors.imageUrl = "Enter a full image link that starts with https://"
   }
 
   return fieldErrors

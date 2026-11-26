@@ -190,11 +190,12 @@ function OrderTableRow({ order }: { order: OrderRow }) {
   const itemWord = order.itemCount === 1 ? "item" : "items"
 
   return (
-    <TableRow>
+    <TableRow className="relative cursor-pointer pointer-fine:hover:bg-muted/50">
       <TableCell className="py-3 align-top">
         <Link
           to={`/vendor/orders/${order.id}`}
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          aria-label={`View order ${order.id}`}
+          className="text-sm font-medium text-primary underline-offset-4 after:absolute after:inset-0 hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
         >
           {order.id}
         </Link>

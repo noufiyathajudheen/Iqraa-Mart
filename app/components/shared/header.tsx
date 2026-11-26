@@ -237,11 +237,14 @@ function SearchBar() {
 
 type AccountMenuProps = {
   demoRole: UserRole
+  userName: string
 }
 
-function AccountMenu({ demoRole }: AccountMenuProps) {
+function AccountMenu({ demoRole, userName }: AccountMenuProps) {
   const submit = useSubmit()
   const roleLink = roleLinkByRole[demoRole]
+  const firstName = userName.split(" ")[0]
+  const greeting = firstName ? `Hi, ${firstName}` : "Sign in"
 
   function switchDemoView(role: string) {
     submit({ role }, { method: "post", action: "/demo-role" })
@@ -251,11 +254,11 @@ function AccountMenu({ demoRole }: AccountMenuProps) {
     <DropdownMenu>
       <DropdownMenuTrigger
         className={actionStyle}
-        aria-label="Sign in, account"
+        aria-label={`${greeting}, account`}
       >
         <UserIcon className="size-5 md:hidden" />
         <span className="hidden flex-col items-start leading-tight md:flex">
-          <span className="text-xs text-secondary-foreground">Sign in</span>
+          <span className="text-xs text-secondary-foreground">{greeting}</span>
           <span className="font-medium">Account</span>
         </span>
       </DropdownMenuTrigger>
@@ -329,6 +332,28 @@ function AccountMenu({ demoRole }: AccountMenuProps) {
   )
 }
 
+const countBadgeStyle =
+  "absolute -top-2 -right-2.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums"
+
+function WishlistLink({ wishlistCount }: { wishlistCount: number }) {
+  const itemWord = wishlistCount === 1 ? "item" : "items"
+
+  return (
+    <Link
+      to="/wishlist"
+      aria-label={`Wishlist, ${wishlistCount} saved ${itemWord}`}
+      className={cn(actionStyle, "hidden md:inline-flex")}
+    >
+      <span className="relative">
+        <HeartIcon className="size-5" />
+        {wishlistCount > 0 && (
+          <span className={countBadgeStyle}>{wishlistCount}</span>
+        )}
+      </span>
+    </Link>
+  )
+}
+
 type CartLinkProps = {
   cartCount: number
   cartTotal: string
@@ -346,11 +371,7 @@ function CartLink({ cartCount, cartTotal }: CartLinkProps) {
     >
       <span className="relative">
         <ShoppingBagIcon className="size-5" />
-        {hasItems && (
-          <span className="absolute -top-2 -right-2.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums">
-            {cartCount}
-          </span>
-        )}
+        {hasItems && <span className={countBadgeStyle}>{cartCount}</span>}
       </span>
       <span className="hidden font-medium lg:inline">Cart</span>
     </Link>
@@ -419,13 +440,17 @@ function MainNav() {
 type HeaderProps = {
   cartCount?: number
   cartTotal?: string
+  wishlistCount?: number
   demoRole?: UserRole
+  userName?: string
 }
 
 export function Header({
   cartCount = 0,
   cartTotal = "₹0",
+  wishlistCount = 0,
   demoRole = "customer",
+  userName = "",
 }: HeaderProps) {
   return (
     <>
@@ -439,14 +464,8 @@ export function Header({
           <SearchBar />
 
           <div className="-mr-2.5 flex items-center gap-0.5 md:ml-auto">
-            <AccountMenu demoRole={demoRole} />
-            <Link
-              to="/wishlist"
-              aria-label="Wishlist"
-              className={cn(actionStyle, "hidden md:inline-flex")}
-            >
-              <HeartIcon className="size-5" />
-            </Link>
+            <AccountMenu demoRole={demoRole} userName={userName} />
+            <WishlistLink wishlistCount={wishlistCount} />
             <ThemeToggle />
             <CartLink cartCount={cartCount} cartTotal={cartTotal} />
           </div>

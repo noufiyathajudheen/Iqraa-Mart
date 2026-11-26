@@ -19,6 +19,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     cartCount,
     cartTotal,
     demoRole: demoUser.role,
+    userName: demoUser.name,
     wishlistIds: getWishlistIds(session),
   }
 }
@@ -29,7 +30,9 @@ export default function StoreLayout({ loaderData }: Route.ComponentProps) {
       <Header
         cartCount={loaderData.cartCount}
         cartTotal={loaderData.cartTotal}
+        wishlistCount={loaderData.wishlistIds.length}
         demoRole={loaderData.demoRole}
+        userName={loaderData.userName}
       />
       <main className="flex-1">
         <Outlet />

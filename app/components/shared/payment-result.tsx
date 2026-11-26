@@ -1,6 +1,18 @@
 import { CircleCheckIcon, CircleXIcon, ClockIcon } from "lucide-react"
+import { useState } from "react"
+import { Link } from "react-router"
 
-import { formatPrice } from "~/lib/utils"
+import { Button, buttonVariants } from "~/components/ui/button"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogTitle,
+} from "~/components/ui/dialog"
+import { buttonSizeStyle } from "~/lib/styles"
+import { cn, formatPrice } from "~/lib/utils"
 import {
   Receipt,
   ReceiptRow,
@@ -83,5 +95,73 @@ export function PaymentResult({
         </div>
       </Receipt>
     </div>
+  )
+}
+
+type PaymentResultDialogProps = {
+  tone: "success" | "failed"
+  title: string
+  description: string
+  total: number
+  actionLabel: string
+  actionTo: string
+}
+
+export function PaymentResultDialog({
+  tone,
+  title,
+  description,
+  total,
+  actionLabel,
+  actionTo,
+}: PaymentResultDialogProps) {
+  const [isOpen, setIsOpen] = useState(true)
+
+  let amountLabel = "Amount paid"
+  if (tone === "failed") {
+    amountLabel = "Not charged"
+  }
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogContent className="gap-0 p-6 text-center sm:max-w-sm">
+        <div className="flex justify-center">
+          <ResultIcon tone={tone} />
+        </div>
+        <DialogTitle className="mt-4 text-xl font-semibold tracking-tight">
+          {title}
+        </DialogTitle>
+        <DialogDescription className="mt-1.5">{description}</DialogDescription>
+        <p className="mt-5 flex items-baseline justify-between border-t border-dashed pt-4 text-left">
+          <span className="text-sm text-muted-foreground">{amountLabel}</span>
+          <span
+            className={cn(
+              "text-xl font-semibold tracking-tight tabular-nums",
+              tone === "failed" && "text-muted-foreground line-through"
+            )}
+          >
+            {formatPrice(total)}
+          </span>
+        </p>
+        <DialogFooter className="mt-6 flex-col sm:flex-col">
+          <Link
+            to={actionTo}
+            className={cn(buttonVariants(), buttonSizeStyle, "w-full")}
+          >
+            {actionLabel}
+          </Link>
+          <DialogClose
+            render={
+              <Button
+                variant="outline"
+                className={cn(buttonSizeStyle, "w-full")}
+              />
+            }
+          >
+            Close
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

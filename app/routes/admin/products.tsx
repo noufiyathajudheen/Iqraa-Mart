@@ -5,6 +5,7 @@ import {
   EllipsisIcon,
   EyeIcon,
   PencilIcon,
+  PlusIcon,
   SearchIcon,
 } from "lucide-react"
 import {
@@ -68,6 +69,7 @@ const savedMessageByKey: Record<string, string> = {
   approved: "Product approved. It's now visible in the store.",
   rejected: "Product rejected. It's hidden from shoppers.",
   updated: "Product details saved.",
+  added: "Product added. It's now live in the store.",
 }
 
 const menuItemStyle = "min-h-11 text-sm md:min-h-9"
@@ -760,7 +762,15 @@ export default function AdminProducts({ loaderData }: Route.ComponentProps) {
       <PageHeader
         title="Products"
         description="Review new products and decide what shoppers can see."
-      />
+      >
+        <Link
+          to="/admin/products/new"
+          className={cn(buttonVariants(), buttonSizeStyle, "self-start")}
+        >
+          <PlusIcon aria-hidden="true" />
+          Add product
+        </Link>
+      </PageHeader>
 
       {savedMessage && (
         <p

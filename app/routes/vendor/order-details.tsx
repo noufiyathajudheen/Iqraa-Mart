@@ -4,8 +4,10 @@ import {
   CircleAlertIcon,
   CircleCheckIcon,
   ImageIcon,
+  PencilIcon,
   TruckIcon,
 } from "lucide-react"
+import { useState } from "react"
 import {
   data,
   Form,
@@ -18,16 +20,6 @@ import {
 import { OrderStatusBadge } from "~/components/shared/order-status-badge"
 import { PaymentStatusBadge } from "~/components/shared/payment-status-badge"
 import { Button, buttonVariants } from "~/components/ui/button"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "~/components/ui/dialog"
 import {
   Field,
   FieldError,
@@ -47,6 +39,14 @@ import { orderList } from "~/lib/mock-data/orders"
 import { findProductById } from "~/lib/mock-data/products"
 import { requireVendor } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "~/components/ui/table"
 import type { Order, OrderStatus, TrackingStep } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
 import type { Route } from "./+types/order-details"
@@ -81,6 +81,7 @@ type ItemLine = {
   productId: string
   name: string
   imageUrl: string
+  slug: string
   price: number
   quantity: number
   lineTotal: number
@@ -110,6 +111,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const itemLines: ItemLine[] = []
   let itemsTotal = 0
   let otherShopItemCount = 0
+  let unitCount = 0
   for (const item of order.items) {
     if (item.vendorId !== vendor.id) {
       otherShopItemCount += item.quantity
@@ -118,10 +120,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     const product = findProductById(item.productId)
     const lineTotal = item.price * item.quantity
     itemsTotal += lineTotal
+    unitCount += item.quantity
     itemLines.push({
       productId: item.productId,
       name: item.productName,
       imageUrl: product ? product.imageUrl : "",
+      slug: product ? product.slug : "",
       price: item.price,
       quantity: item.quantity,
       lineTotal,
@@ -146,6 +150,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     customerEmail: customer ? customer.email : "",
     address: address ?? null,
     itemLines,
+    unitCount,
     otherShopItemCount,
     itemsTotal,
     commissionRate: vendor.commissionRate,
@@ -189,16 +194,16 @@ export async function action({ request, params }: Route.ActionArgs) {
   const vendor = await requireVendor(request)
   const order = findVendorOrder(params.orderId, vendor.id)
   const formData = await request.formData()
-  const intent = String(formData.get("intent") ?? "")
+  const nextStatus = String(formData.get("status") ?? "")
   const pageUrl = `/vendor/orders/${order.id}`
 
-  if (intent === "accept" && order.status === "pending") {
+  if (nextStatus === "processing" && order.status === "pending") {
     order.status = "processing"
     completeStep(order, "Confirmed")
     return redirect(`${pageUrl}?updated=accepted`)
   }
 
-  if (intent === "ship" && order.status === "processing") {
+  if (nextStatus === "shipped" && order.status === "processing") {
     const courier = String(formData.get("courier") ?? "").trim()
     const trackingNumber = String(formData.get("trackingNumber") ?? "").trim()
 
@@ -227,14 +232,14 @@ export async function action({ request, params }: Route.ActionArgs) {
     return redirect(`${pageUrl}?updated=shipped`)
   }
 
-  if (intent === "deliver" && order.status === "shipped") {
+  if (nextStatus === "delivered" && order.status === "shipped") {
     order.status = "delivered"
     completeStep(order, "Out for delivery")
     completeStep(order, "Delivered")
     return redirect(`${pageUrl}?updated=delivered`)
   }
 
-  if (intent === "cancel" && canCancel(order.status)) {
+  if (nextStatus === "cancelled" && canCancel(order.status)) {
     cancelOrder(order)
     return redirect(`${pageUrl}?updated=cancelled`)
   }
@@ -258,164 +263,23 @@ export function meta({ params }: Route.MetaArgs) {
 type LoaderData = Route.ComponentProps["loaderData"]
 type ActionData = Route.ComponentProps["actionData"]
 
-function isSubmittingIntent(formData: FormData | undefined, intent: string) {
-  if (!formData) {
-    return false
-  }
-  return formData.get("intent") === intent
-}
-
-function SimpleActionForm({
-  intent,
-  label,
-  busyLabel,
-}: {
-  intent: string
+type StatusOption = {
   label: string
-  busyLabel: string
-}) {
-  const navigation = useNavigation()
-  const isBusy = isSubmittingIntent(navigation.formData, intent)
-
-  return (
-    <Form method="post" preventScrollReset>
-      <input type="hidden" name="intent" value={intent} />
-      <Button
-        type="submit"
-        disabled={isBusy}
-        className={cn(buttonSizeStyle, "w-full")}
-      >
-        {isBusy ? busyLabel : label}
-      </Button>
-    </Form>
-  )
+  value: string
 }
 
-function ShipForm({ actionData }: { actionData: ActionData }) {
-  const navigation = useNavigation()
-  const isBusy = isSubmittingIntent(navigation.formData, "ship")
-  const fieldErrors = actionData ? actionData.fieldErrors : {}
-  const courier = actionData ? actionData.courier : ""
-  const trackingNumber = actionData ? actionData.trackingNumber : ""
-
-  return (
-    <Form method="post" noValidate preventScrollReset>
-      <input type="hidden" name="intent" value="ship" />
-      <FieldGroup className="gap-4">
-        <Field data-invalid={fieldErrors.courier ? true : undefined}>
-          <FieldLabel htmlFor="ship-courier" className="text-sm">
-            Courier
-          </FieldLabel>
-          <Select
-            name="courier"
-            defaultValue={courier || null}
-            items={courierOptions}
-          >
-            <SelectTrigger
-              id="ship-courier"
-              aria-invalid={fieldErrors.courier ? true : undefined}
-              aria-describedby={
-                fieldErrors.courier ? "ship-courier-error" : undefined
-              }
-              className="h-11 w-full text-sm data-[size=default]:h-11"
-            >
-              <SelectValue placeholder="Choose a courier" />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              {courierOptions.map((option) => (
-                <SelectItem
-                  key={option.value}
-                  value={option.value}
-                  className="min-h-11 text-sm md:min-h-9"
-                >
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <FieldError id="ship-courier-error" className="text-sm">
-            {fieldErrors.courier}
-          </FieldError>
-        </Field>
-        <Field data-invalid={fieldErrors.trackingNumber ? true : undefined}>
-          <FieldLabel htmlFor="ship-tracking" className="text-sm">
-            Tracking number
-          </FieldLabel>
-          <Input
-            id="ship-tracking"
-            name="trackingNumber"
-            defaultValue={trackingNumber}
-            autoComplete="off"
-            aria-invalid={fieldErrors.trackingNumber ? true : undefined}
-            aria-describedby={
-              fieldErrors.trackingNumber ? "ship-tracking-error" : undefined
-            }
-            className="h-11 px-3 text-base md:text-sm"
-          />
-          <FieldError id="ship-tracking-error" className="text-sm">
-            {fieldErrors.trackingNumber}
-          </FieldError>
-        </Field>
-      </FieldGroup>
-      <Button
-        type="submit"
-        disabled={isBusy}
-        className={cn(buttonSizeStyle, "mt-4 w-full")}
-      >
-        <TruckIcon aria-hidden="true" />
-        {isBusy ? "Saving..." : "Mark as shipped"}
-      </Button>
-    </Form>
-  )
-}
-
-function CancelOrderDialog({ orderId }: { orderId: string }) {
-  const navigation = useNavigation()
-  const isBusy = isSubmittingIntent(navigation.formData, "cancel")
-
-  return (
-    <Dialog>
-      <DialogTrigger
-        render={
-          <Button
-            variant="ghost"
-            className={cn(buttonSizeStyle, "w-full text-destructive")}
-          />
-        }
-      >
-        Cancel order
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="text-base font-semibold">
-            Cancel order {orderId}?
-          </DialogTitle>
-          <DialogDescription className="text-sm">
-            The customer will be told the order was cancelled and any payment
-            will be refunded. This can't be undone.
-          </DialogDescription>
-        </DialogHeader>
-        <Form method="post" preventScrollReset>
-          <input type="hidden" name="intent" value="cancel" />
-          <DialogFooter className="gap-3">
-            <DialogClose
-              render={<Button variant="outline" className={buttonSizeStyle} />}
-            >
-              Keep order
-            </DialogClose>
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={isBusy}
-              className={buttonSizeStyle}
-            >
-              {isBusy ? "Cancelling..." : "Cancel order"}
-            </Button>
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
-  )
+const nextStatusOptionsByStatus: Record<OrderStatus, StatusOption[]> = {
+  pending: [
+    { label: "Processing (accept order)", value: "processing" },
+    { label: "Cancelled", value: "cancelled" },
+  ],
+  processing: [
+    { label: "Shipped", value: "shipped" },
+    { label: "Cancelled", value: "cancelled" },
+  ],
+  shipped: [{ label: "Delivered", value: "delivered" }],
+  delivered: [],
+  cancelled: [],
 }
 
 const nextStepByStatus: Record<OrderStatus, string> = {
@@ -426,29 +290,394 @@ const nextStepByStatus: Record<OrderStatus, string> = {
   cancelled: "This order was cancelled. No further updates are needed.",
 }
 
-function StatusCard({
+function ShippingFields({ actionData }: { actionData: ActionData }) {
+  const fieldErrors = actionData ? actionData.fieldErrors : {}
+  const courier = actionData ? actionData.courier : ""
+  const trackingNumber = actionData ? actionData.trackingNumber : ""
+
+  return (
+    <>
+      <Field data-invalid={fieldErrors.courier ? true : undefined}>
+        <FieldLabel htmlFor="ship-courier" className="text-sm">
+          Courier
+        </FieldLabel>
+        <Select
+          name="courier"
+          defaultValue={courier || null}
+          items={courierOptions}
+        >
+          <SelectTrigger
+            id="ship-courier"
+            aria-invalid={fieldErrors.courier ? true : undefined}
+            aria-describedby={
+              fieldErrors.courier ? "ship-courier-error" : undefined
+            }
+            className="h-11 w-full text-sm data-[size=default]:h-11"
+          >
+            <SelectValue placeholder="Choose a courier" />
+          </SelectTrigger>
+          <SelectContent alignItemWithTrigger={false}>
+            {courierOptions.map((option) => (
+              <SelectItem
+                key={option.value}
+                value={option.value}
+                className="min-h-11 text-sm md:min-h-9"
+              >
+                {option.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldError id="ship-courier-error" className="text-sm">
+          {fieldErrors.courier}
+        </FieldError>
+      </Field>
+      <Field data-invalid={fieldErrors.trackingNumber ? true : undefined}>
+        <FieldLabel htmlFor="ship-tracking" className="text-sm">
+          Tracking number
+        </FieldLabel>
+        <Input
+          id="ship-tracking"
+          name="trackingNumber"
+          defaultValue={trackingNumber}
+          autoComplete="off"
+          aria-invalid={fieldErrors.trackingNumber ? true : undefined}
+          aria-describedby={
+            fieldErrors.trackingNumber ? "ship-tracking-error" : undefined
+          }
+          className="h-11 px-3 text-base md:text-sm"
+        />
+        <FieldError id="ship-tracking-error" className="text-sm">
+          {fieldErrors.trackingNumber}
+        </FieldError>
+      </Field>
+    </>
+  )
+}
+
+function StatusUpdateForm({
   order,
   actionData,
 }: {
   order: LoaderData["order"]
   actionData: ActionData
 }) {
-  const showCancel = canCancel(order.status)
+  const navigation = useNavigation()
+  const statusOptions = nextStatusOptionsByStatus[order.status]
+  const [nextStatus, setNextStatus] = useState(statusOptions[0].value)
+  const isBusy = navigation.state === "submitting"
+  const isCancelling = nextStatus === "cancelled"
+
+  function changeStatus(value: string | null) {
+    if (value) {
+      setNextStatus(value)
+    }
+  }
+
+  let buttonLabel = "Update status"
+  if (isBusy) {
+    buttonLabel = "Saving..."
+  } else if (isCancelling) {
+    buttonLabel = "Cancel order"
+  }
 
   return (
-    <section aria-labelledby="status-heading" className={cardStyle}>
+    <Form
+      method="post"
+      noValidate
+      preventScrollReset
+      className="mt-4 rounded-md bg-muted p-4"
+    >
+      <FieldGroup className="gap-4">
+        <Field>
+          <FieldLabel htmlFor="next-status" className="text-sm">
+            Update status
+          </FieldLabel>
+          <Select
+            name="status"
+            value={nextStatus}
+            onValueChange={changeStatus}
+            items={statusOptions}
+          >
+            <SelectTrigger
+              id="next-status"
+              className="h-11 w-full bg-card text-sm data-[size=default]:h-11 sm:w-72"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent alignItemWithTrigger={false}>
+              {statusOptions.map((option) => (
+                <SelectItem
+                  key={option.value}
+                  value={option.value}
+                  className="min-h-11 text-sm md:min-h-9"
+                >
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        {nextStatus === "shipped" && <ShippingFields actionData={actionData} />}
+        {isCancelling && (
+          <p className="text-sm text-destructive">
+            The customer will be told the order was cancelled and any payment
+            will be refunded. This can't be undone.
+          </p>
+        )}
+      </FieldGroup>
+      <Button
+        type="submit"
+        variant={isCancelling ? "destructive" : "default"}
+        disabled={isBusy}
+        className={cn(buttonSizeStyle, "mt-4 w-full sm:w-auto")}
+      >
+        {buttonLabel}
+      </Button>
+    </Form>
+  )
+}
+
+function ItemImage({
+  imageUrl,
+  className,
+}: {
+  imageUrl: string
+  className: string
+}) {
+  if (!imageUrl) {
+    return (
+      <div
+        aria-hidden="true"
+        className={cn(
+          "flex shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground",
+          className
+        )}
+      >
+        <ImageIcon className="size-5" />
+      </div>
+    )
+  }
+  return (
+    <img
+      src={imageUrl}
+      alt=""
+      className={cn("shrink-0 rounded-md bg-muted object-cover", className)}
+    />
+  )
+}
+
+function SummaryFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex gap-3 text-sm">
+      <dt className="w-28 shrink-0 text-muted-foreground">{label}</dt>
+      <dd className="font-medium tabular-nums">{value}</dd>
+    </div>
+  )
+}
+
+function SummaryCard({ loaderData }: { loaderData: LoaderData }) {
+  const order = loaderData.order
+  const mainItem = loaderData.itemLines[0]
+  const moreItemCount = loaderData.itemLines.length - 1
+  const otherCount = loaderData.otherShopItemCount
+  const otherWord = otherCount === 1 ? "item" : "items"
+
+  let title = mainItem.name
+  if (moreItemCount > 0) {
+    const productWord = moreItemCount === 1 ? "product" : "products"
+    title = `${mainItem.name} and ${moreItemCount} more ${productWord}`
+  }
+
+  return (
+    <section aria-labelledby="summary-heading" className={cardStyle}>
+      <div className="flex flex-col gap-5 sm:flex-row">
+        <ItemImage
+          imageUrl={mainItem.imageUrl}
+          className="aspect-square w-full sm:size-48"
+        />
+        <div className="min-w-0 flex-1">
+          <h2 id="summary-heading" className="text-lg font-semibold">
+            {title}
+          </h2>
+          <dl className="mt-3 space-y-2">
+            <SummaryFact label="Order ID" value={order.id} />
+            <SummaryFact
+              label="Order placed"
+              value={formatDate(order.placedOn)}
+            />
+            <SummaryFact label="Customer" value={loaderData.customerName} />
+            <SummaryFact
+              label="Quantity"
+              value={String(loaderData.unitCount)}
+            />
+            <SummaryFact
+              label="Your total"
+              value={formatPrice(loaderData.itemsTotal)}
+            />
+          </dl>
+          {mainItem.slug && (
+            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+              <Link
+                to={`/product/${mainItem.slug}`}
+                className={cn(
+                  buttonVariants({ variant: "outline" }),
+                  buttonSizeStyle
+                )}
+              >
+                View product
+              </Link>
+              <Link
+                to={`/vendor/products/${mainItem.productId}/edit`}
+                className={cn(buttonVariants(), buttonSizeStyle)}
+              >
+                <PencilIcon aria-hidden="true" />
+                Edit product
+              </Link>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {moreItemCount > 0 && (
+        <div className="mt-5 border-t pt-4">
+          <h3 className="text-sm font-semibold">Your items in this order</h3>
+          <ul className="mt-2 divide-y">
+            {loaderData.itemLines.map((item) => (
+              <li key={item.productId} className="flex items-center gap-3 py-3">
+                <ItemImage imageUrl={item.imageUrl} className="size-12" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{item.name}</p>
+                  <p className="text-sm text-muted-foreground tabular-nums">
+                    {formatPrice(item.price)} × {item.quantity}
+                  </p>
+                </div>
+                <p className="text-sm font-medium tabular-nums">
+                  {formatPrice(item.lineTotal)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {otherCount > 0 && (
+        <p className="mt-4 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
+          This order also has {otherCount} {otherWord} from another shop. That
+          shop packs and ships those separately.
+        </p>
+      )}
+    </section>
+  )
+}
+
+function getLatestStep(trackingSteps: TrackingStep[]) {
+  let latestStep = trackingSteps[0]
+  for (const step of trackingSteps) {
+    if (step.completedOn !== null) {
+      latestStep = step
+    }
+  }
+  return latestStep
+}
+
+function ProgressStep({
+  step,
+  isLast,
+  isNextDone,
+}: {
+  step: TrackingStep
+  isLast: boolean
+  isNextDone: boolean
+}) {
+  const isDone = step.completedOn !== null
+  const isCancelledStep = step.label === "Cancelled"
+
+  return (
+    <li className="relative flex gap-3 sm:flex-col sm:items-center sm:text-center">
+      {!isLast && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute top-7 left-3.5 h-[calc(100%-1.75rem)] w-0.5 -translate-x-1/2 sm:top-3.5 sm:left-1/2 sm:h-0.5 sm:w-full sm:translate-x-0 sm:-translate-y-1/2",
+            isNextDone ? "bg-primary" : "bg-border"
+          )}
+        />
+      )}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "relative flex size-7 shrink-0 items-center justify-center rounded-full",
+          isDone && !isCancelledStep && "bg-primary text-primary-foreground",
+          isCancelledStep && "bg-destructive text-destructive-foreground",
+          !isDone && "border-2 bg-card text-muted-foreground"
+        )}
+      >
+        <CheckIcon className="size-4" />
+      </span>
+      <div className="pb-5 sm:pb-0">
+        <p
+          className={cn(
+            "text-sm font-medium",
+            !isDone && "text-muted-foreground",
+            isCancelledStep && "text-destructive"
+          )}
+        >
+          {step.label}
+        </p>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {step.completedOn ? formatDate(step.completedOn) : "Pending"}
+        </p>
+      </div>
+    </li>
+  )
+}
+
+function ProgressCard({
+  order,
+  actionData,
+}: {
+  order: LoaderData["order"]
+  actionData: ActionData
+}) {
+  const latestStep = getLatestStep(order.trackingSteps)
+  const canUpdate = nextStatusOptionsByStatus[order.status].length > 0
+
+  return (
+    <section aria-labelledby="progress-heading" className={cardStyle}>
       <div className="flex items-center justify-between gap-3">
-        <h2 id="status-heading" className="text-base font-semibold">
-          Order status
+        <h2 id="progress-heading" className="text-base font-semibold">
+          Progress
         </h2>
         <OrderStatusBadge status={order.status} />
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">
-        {nextStepByStatus[order.status]}
-      </p>
       <p className="mt-1 text-sm text-muted-foreground">
-        Demo only: updates reset when the server restarts.
+        {latestStep.description} {nextStepByStatus[order.status]}
       </p>
+      {order.courier && order.trackingNumber && (
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          <TruckIcon aria-hidden="true" className="size-4" />
+          {order.courier}
+          <span aria-hidden="true">·</span>
+          <span className="font-medium break-all text-foreground tabular-nums">
+            {order.trackingNumber}
+          </span>
+        </p>
+      )}
+      <ol className="mt-6 grid sm:auto-cols-fr sm:grid-flow-col sm:gap-2">
+        {order.trackingSteps.map((step, index) => {
+          const nextStep = order.trackingSteps[index + 1]
+          const isNextDone = nextStep ? nextStep.completedOn !== null : false
+          return (
+            <ProgressStep
+              key={step.label}
+              step={step}
+              isLast={index === order.trackingSteps.length - 1}
+              isNextDone={isNextDone}
+            />
+          )
+        })}
+      </ol>
 
       {actionData && actionData.error && (
         <p
@@ -459,137 +688,66 @@ function StatusCard({
           {actionData.error}
         </p>
       )}
-
-      <div className="mt-4 flex flex-col gap-2">
-        {order.status === "pending" && (
-          <SimpleActionForm
-            intent="accept"
-            label="Accept order"
-            busyLabel="Accepting..."
-          />
-        )}
-        {order.status === "processing" && <ShipForm actionData={actionData} />}
-        {order.status === "shipped" && (
-          <SimpleActionForm
-            intent="deliver"
-            label="Mark as delivered"
-            busyLabel="Saving..."
-          />
-        )}
-        {showCancel && <CancelOrderDialog orderId={order.id} />}
-      </div>
+      {canUpdate && (
+        <StatusUpdateForm
+          key={order.status}
+          order={order}
+          actionData={actionData}
+        />
+      )}
+      <p className="mt-3 text-sm text-muted-foreground">
+        Demo only: updates reset when the server restarts.
+      </p>
     </section>
   )
 }
 
-function ItemsCard({ loaderData }: { loaderData: LoaderData }) {
-  const otherCount = loaderData.otherShopItemCount
-  const otherWord = otherCount === 1 ? "item" : "items"
-
-  return (
-    <section aria-labelledby="items-heading" className={cardStyle}>
-      <h2 id="items-heading" className="text-base font-semibold">
-        Your items
-      </h2>
-      <ul className="mt-3 divide-y">
-        {loaderData.itemLines.map((item) => (
-          <li key={item.productId} className="flex items-center gap-3 py-3">
-            {item.imageUrl ? (
-              <img
-                src={item.imageUrl}
-                alt=""
-                width={56}
-                height={56}
-                loading="lazy"
-                className="size-14 shrink-0 rounded-md bg-muted object-cover"
-              />
-            ) : (
-              <div
-                aria-hidden="true"
-                className="flex size-14 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"
-              >
-                <ImageIcon className="size-5" />
-              </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">{item.name}</p>
-              <p className="text-sm text-muted-foreground tabular-nums">
-                {formatPrice(item.price)} × {item.quantity}
-              </p>
-            </div>
-            <p className="text-sm font-medium tabular-nums">
-              {formatPrice(item.lineTotal)}
-            </p>
-          </li>
-        ))}
-      </ul>
-      {otherCount > 0 && (
-        <p className="mt-2 rounded-md bg-muted px-4 py-3 text-sm text-muted-foreground">
-          This order also has {otherCount} {otherWord} from another shop. That
-          shop packs and ships those separately.
-        </p>
-      )}
-    </section>
+function HistoryCard({ order }: { order: LoaderData["order"] }) {
+  const doneSteps = order.trackingSteps.filter(
+    (step) => step.completedOn !== null
   )
-}
 
-function ProgressCard({ order }: { order: LoaderData["order"] }) {
   return (
-    <section aria-labelledby="progress-heading" className={cardStyle}>
-      <h2 id="progress-heading" className="text-base font-semibold">
-        Progress
+    <section
+      aria-labelledby="history-heading"
+      className="rounded-lg border bg-card text-card-foreground"
+    >
+      <h2 id="history-heading" className="px-5 pt-5 text-base font-semibold">
+        Tracking history
       </h2>
-      {order.courier && order.trackingNumber && (
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-          <TruckIcon aria-hidden="true" className="size-4" />
-          {order.courier}
-          <span aria-hidden="true">·</span>
-          <span className="font-medium break-all text-foreground tabular-nums">
-            {order.trackingNumber}
-          </span>
-        </p>
-      )}
-      <ol className="mt-4 space-y-3">
-        {order.trackingSteps.map((step) => {
-          const isDone = step.completedOn !== null
-          const isCancelledStep = step.label === "Cancelled"
-          return (
-            <li key={step.label} className="flex gap-3 text-sm">
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
-                  isDone &&
-                    !isCancelledStep &&
-                    "bg-primary text-primary-foreground",
-                  isCancelledStep &&
-                    "bg-destructive text-destructive-foreground",
-                  !isDone && "border-2 bg-card"
-                )}
-              >
-                {isDone && <CheckIcon className="size-3" />}
-              </span>
-              <div>
-                <p
-                  className={cn(
-                    "font-medium",
-                    !isDone && "text-muted-foreground",
-                    isCancelledStep && "text-destructive"
-                  )}
-                >
-                  {step.label}
-                  {!isDone && <span className="sr-only"> (not done yet)</span>}
-                </p>
-                {step.completedOn && (
-                  <p className="text-muted-foreground tabular-nums">
-                    {formatDate(step.completedOn)}
+      <div className="mt-3 px-2 pb-2">
+        <Table>
+          <TableHeader>
+            <TableRow className="border-b-0 bg-muted hover:bg-muted">
+              <TableHead className="h-10 rounded-l-md text-sm">Date</TableHead>
+              <TableHead className="h-10 rounded-r-md text-sm sm:rounded-none">
+                Update
+              </TableHead>
+              <TableHead className="hidden h-10 rounded-r-md text-sm sm:table-cell">
+                Details
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {doneSteps.map((step) => (
+              <TableRow key={step.label}>
+                <TableCell className="py-3 align-top text-sm tabular-nums">
+                  {step.completedOn && formatDate(step.completedOn)}
+                </TableCell>
+                <TableCell className="py-3 align-top text-sm whitespace-normal">
+                  <p className="font-medium">{step.label}</p>
+                  <p className="text-muted-foreground sm:hidden">
+                    {step.description}
                   </p>
-                )}
-              </div>
-            </li>
-          )
-        })}
-      </ol>
+                </TableCell>
+                <TableCell className="hidden py-3 align-top text-sm whitespace-normal text-muted-foreground sm:table-cell">
+                  {step.description}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
     </section>
   )
 }
@@ -712,12 +870,12 @@ export default function VendorOrderDetails({
       )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-        <div className="order-2 flex flex-col gap-4 lg:order-1">
-          <ItemsCard loaderData={loaderData} />
-          <ProgressCard order={order} />
+        <div className="flex flex-col gap-4">
+          <SummaryCard loaderData={loaderData} />
+          <ProgressCard order={order} actionData={actionData} />
+          <HistoryCard order={order} />
         </div>
-        <div className="order-1 flex flex-col gap-4 lg:order-2">
-          <StatusCard order={order} actionData={actionData} />
+        <div className="flex flex-col gap-4">
           <CustomerCard loaderData={loaderData} />
           <EarningsCard loaderData={loaderData} />
         </div>

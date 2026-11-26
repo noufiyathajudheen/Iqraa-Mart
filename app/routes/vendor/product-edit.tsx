@@ -1,15 +1,24 @@
 import { ArrowLeftIcon } from "lucide-react"
 import { data, isRouteErrorResponse, Link, redirect } from "react-router"
 
+import { maxImageCount } from "~/components/shared/image-uploader"
 import { ProductForm } from "~/components/shared/product-form"
 import { buttonVariants } from "~/components/ui/button"
-import {
-  getProductErrors,
-  readProductForm,
-  toProductFormValues,
-} from "~/lib/product-form"
+import { readProductForm, toProductFormValues } from "~/lib/product-form"
 import { findVendorProduct } from "~/lib/products.server"
 import { requireDemoRole } from "~/lib/session.server"
+import {
+  getProductAndVariantErrors,
+  getProductPricing,
+  toOptionRows,
+  toVariantRows,
+  readVariantForm,
+} from "~/lib/variant-form"
+import {
+  getImageError,
+  readImageChoices,
+  saveImages,
+} from "~/lib/uploads.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/product-edit"
@@ -20,7 +29,10 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const product = findVendorProduct(params.productId, demoUser.vendorId)
   return {
     productName: product.name,
+    imageUrls: [product.imageUrl, ...product.extraImageUrls],
     values: toProductFormValues(product),
+    optionRows: toOptionRows(product),
+    variantRows: toVariantRows(product),
   }
 }
 
@@ -30,7 +42,14 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const formData = await request.formData()
   const values = readProductForm(formData)
-  const fieldErrors = getProductErrors(values)
+  const variantForm = readVariantForm(formData)
+  const fieldErrors = getProductAndVariantErrors(values, variantForm)
+  const savedImageUrls = [product.imageUrl, ...product.extraImageUrls]
+  const imageChoices = readImageChoices(formData)
+  const imageError = getImageError(imageChoices, savedImageUrls, maxImageCount)
+  if (imageError) {
+    fieldErrors.images = imageError
+  }
   if (Object.keys(fieldErrors).length > 0) {
     return data({ values, fieldErrors }, { status: 400 })
   }
@@ -38,10 +57,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   product.name = values.name
   product.description = values.description
   product.categorySlug = values.categorySlug
-  product.price = Number(values.price)
-  product.oldPrice = values.oldPrice ? Number(values.oldPrice) : null
-  product.stock = Number(values.stock)
-  product.imageUrl = values.imageUrl
+  const pricing = getProductPricing(values, variantForm)
+  product.options = pricing.options
+  product.variants = pricing.variants
+  product.price = pricing.price
+  product.oldPrice = pricing.oldPrice
+  product.stock = pricing.stock
+  const imageUrls = await saveImages(imageChoices)
+  product.imageUrl = imageUrls[0]
+  product.extraImageUrls = imageUrls.slice(1)
 
   return redirect("/vendor/products?saved=updated")
 }
@@ -77,6 +101,9 @@ export default function EditProduct({
       <ProductForm
         title="Product details"
         values={values}
+        savedImageUrls={loaderData.imageUrls}
+        initialOptionRows={loaderData.optionRows}
+        savedVariantRows={loaderData.variantRows}
         fieldErrors={fieldErrors}
         submitLabel="Save changes"
         cancelLink="/vendor/products"

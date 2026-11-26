@@ -1,15 +1,25 @@
 import { ArrowLeftIcon } from "lucide-react"
 import { data, Link, redirect } from "react-router"
 
+import { maxImageCount } from "~/components/shared/image-uploader"
 import { ProductForm } from "~/components/shared/product-form"
 import { productList } from "~/lib/mock-data/products"
 import {
   emptyProductValues,
-  getProductErrors,
   makeSlug,
   readProductForm,
 } from "~/lib/product-form"
 import { requireDemoRole } from "~/lib/session.server"
+import {
+  getProductAndVariantErrors,
+  getProductPricing,
+  readVariantForm,
+} from "~/lib/variant-form"
+import {
+  getImageError,
+  readImageChoices,
+  saveImages,
+} from "~/lib/uploads.server"
 import type { Product } from "~/lib/types"
 import type { Route } from "./+types/product-new"
 import { PageHeader } from "~/components/shared/page-header"
@@ -27,11 +37,19 @@ export async function action({ request }: Route.ActionArgs) {
 
   const formData = await request.formData()
   const values = readProductForm(formData)
-  const fieldErrors = getProductErrors(values)
+  const variantForm = readVariantForm(formData)
+  const fieldErrors = getProductAndVariantErrors(values, variantForm)
+  const imageChoices = readImageChoices(formData)
+  const imageError = getImageError(imageChoices, [], maxImageCount)
+  if (imageError) {
+    fieldErrors.images = imageError
+  }
   if (Object.keys(fieldErrors).length > 0) {
     return data({ values, fieldErrors }, { status: 400 })
   }
 
+  const imageUrls = await saveImages(imageChoices)
+  const pricing = getProductPricing(values, variantForm)
   const takenSlugs = productList.map((product) => product.slug)
   const today = new Date().toISOString().slice(0, 10)
 
@@ -40,15 +58,16 @@ export async function action({ request }: Route.ActionArgs) {
     slug: makeSlug(values.name, takenSlugs),
     name: values.name,
     description: values.description,
-    imageUrl: values.imageUrl,
-    extraImageUrls: [],
-    options: [],
+    imageUrl: imageUrls[0],
+    extraImageUrls: imageUrls.slice(1),
+    options: pricing.options,
+    variants: pricing.variants,
     isFeatured: false,
-    price: Number(values.price),
-    oldPrice: values.oldPrice ? Number(values.oldPrice) : null,
+    price: pricing.price,
+    oldPrice: pricing.oldPrice,
     categorySlug: values.categorySlug,
     vendorId: demoUser.vendorId,
-    stock: Number(values.stock),
+    stock: pricing.stock,
     rating: 0,
     reviewCount: 0,
     soldCount: 0,

@@ -70,6 +70,12 @@ export type ProductOption = {
   values: string[]
 }
 
+export type ProductVariant = {
+  name: string
+  price: number
+  stock: number
+}
+
 export type ProductStatus = "approved" | "pending" | "rejected"
 
 export type Product = {
@@ -80,6 +86,7 @@ export type Product = {
   imageUrl: string
   extraImageUrls: string[]
   options: ProductOption[]
+  variants: ProductVariant[]
   isFeatured: boolean
   price: number
   oldPrice: number | null

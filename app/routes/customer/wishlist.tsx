@@ -27,6 +27,7 @@ import {
 import { buttonSizeStyle } from "~/lib/styles"
 import type { ProductOption } from "~/lib/types"
 import { cn } from "~/lib/utils"
+import { getVariantStock } from "~/lib/variants"
 import type { Route } from "./+types/wishlist"
 import { PageHeader } from "~/components/shared/page-header"
 
@@ -113,21 +114,24 @@ export async function action({ request }: Route.ActionArgs) {
       return actionError(productId, chosenVariant.error)
     }
     const variant = chosenVariant.variant
-    if (product.stock === 0) {
-      return actionError(productId, "This product is out of stock.")
+    const stock = getVariantStock(product, variant)
+    if (stock === 0) {
+      return actionError(productId, "This item is out of stock.")
     }
 
     const cartItems = getCartItems(session)
     let quantityInCart = 0
     for (const item of cartItems) {
-      if (item.productId === productId) {
+      const isSameVariant = (item.variant ?? "") === variant
+      const isCounted = product.variants.length === 0 || isSameVariant
+      if (item.productId === productId && isCounted) {
         quantityInCart += item.quantity
       }
     }
-    if (quantityInCart + 1 > product.stock) {
+    if (quantityInCart + 1 > stock) {
       return actionError(
         productId,
-        `You already have all ${product.stock} in stock in your cart.`
+        `You already have all ${stock} in stock in your cart.`
       )
     }
 

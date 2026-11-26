@@ -1,7 +1,9 @@
-import { CircleAlertIcon, ImageIcon } from "lucide-react"
+import { CircleAlertIcon } from "lucide-react"
 import { useState } from "react"
 import { Form, Link, useNavigation } from "react-router"
 
+import { ImageUploader } from "~/components/shared/image-uploader"
+import { OptionEditor, VariantTable } from "~/components/shared/variant-editor"
 import { Button, buttonVariants } from "~/components/ui/button"
 import {
   Field,
@@ -23,6 +25,12 @@ import { categoryList } from "~/lib/mock-data/categories"
 import type { ProductFieldErrors, ProductFormValues } from "~/lib/product-form"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
+import {
+  getVariantNames,
+  toProductOptions,
+  type OptionRow,
+  type VariantRow,
+} from "~/lib/variant-form"
 
 const categoryOptions = categoryList.map((category) => ({
   label: category.name,
@@ -36,10 +44,9 @@ type TextFieldProps = {
   label: string
   defaultValue: string
   error: string | undefined
-  inputMode?: "numeric" | "url"
+  inputMode?: "numeric"
   hint?: string
   isOptional?: boolean
-  onChange?: (value: string) => void
 }
 
 function TextField({
@@ -50,7 +57,6 @@ function TextField({
   inputMode,
   hint,
   isOptional = false,
-  onChange,
 }: TextFieldProps) {
   const inputId = `product-${name}`
   const hintId = `${inputId}-hint`
@@ -78,7 +84,6 @@ function TextField({
         inputMode={inputMode}
         autoComplete="off"
         required={!isOptional}
-        onChange={(event) => onChange?.(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={inputStyle}
@@ -95,32 +100,12 @@ function TextField({
   )
 }
 
-function ImagePreview({ imageUrl }: { imageUrl: string }) {
-  const [brokenImageUrl, setBrokenImageUrl] = useState("")
-  const showImage = imageUrl !== "" && imageUrl !== brokenImageUrl
-
-  return (
-    <div className="flex aspect-square w-full max-w-48 items-center justify-center overflow-hidden rounded-lg border bg-muted text-muted-foreground">
-      {showImage ? (
-        <img
-          src={imageUrl}
-          alt="Product image preview"
-          onError={() => setBrokenImageUrl(imageUrl)}
-          className="size-full object-cover"
-        />
-      ) : (
-        <div className="flex flex-col items-center gap-1 p-4 text-center text-sm">
-          <ImageIcon aria-hidden="true" className="size-6" />
-          {imageUrl === "" ? "No image yet" : "Image not found"}
-        </div>
-      )}
-    </div>
-  )
-}
-
 type ProductFormProps = {
   title: string
   values: ProductFormValues
+  savedImageUrls?: string[]
+  initialOptionRows?: OptionRow[]
+  savedVariantRows?: VariantRow[]
   fieldErrors: ProductFieldErrors
   submitLabel: string
   cancelLink: string
@@ -129,18 +114,24 @@ type ProductFormProps = {
 export function ProductForm({
   title,
   values,
+  savedImageUrls = [],
+  initialOptionRows = [],
+  savedVariantRows = [],
   fieldErrors,
   submitLabel,
   cancelLink,
 }: ProductFormProps) {
   const navigation = useNavigation()
   const isSubmitting = navigation.state === "submitting"
-  const [imageUrl, setImageUrl] = useState(values.imageUrl)
   const hasErrors = Object.keys(fieldErrors).length > 0
+  const [optionRows, setOptionRows] = useState(initialOptionRows)
+  const variantNames = getVariantNames(toProductOptions(optionRows))
+  const hasVariants = variantNames.length > 0
 
   return (
     <Form
       method="post"
+      encType="multipart/form-data"
       noValidate
       className="rounded-lg border bg-card p-5 text-card-foreground md:p-6"
     >
@@ -221,44 +212,77 @@ export function ProductForm({
           </FieldError>
         </Field>
 
-        <div className="grid gap-5 sm:grid-cols-3">
-          <TextField
-            name="price"
-            label="Price (₹)"
-            defaultValue={values.price}
-            error={fieldErrors.price}
-            inputMode="numeric"
-          />
-          <TextField
-            name="oldPrice"
-            label="Original price (₹)"
-            defaultValue={values.oldPrice}
-            error={fieldErrors.oldPrice}
-            inputMode="numeric"
-            hint="Shows the item as on sale."
-            isOptional
-          />
-          <TextField
-            name="stock"
-            label="Stock"
-            defaultValue={values.stock}
-            error={fieldErrors.stock}
-            inputMode="numeric"
+        <div className="flex flex-col gap-2">
+          <p className="text-sm font-medium">Images</p>
+          <p className="text-sm text-muted-foreground">
+            JPG, PNG or WebP, up to 5 MB each. The main image shows on product
+            cards.
+          </p>
+          <ImageUploader
+            savedImageUrls={savedImageUrls}
+            error={fieldErrors.images}
           />
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_12rem] sm:items-start">
-          <TextField
-            name="imageUrl"
-            label="Image link"
-            defaultValue={values.imageUrl}
-            error={fieldErrors.imageUrl}
-            inputMode="url"
-            hint="A square photo works best."
-            onChange={setImageUrl}
+        <div className="flex flex-col gap-2 border-t pt-5">
+          <p className="text-sm font-medium">Options</p>
+          <p className="text-sm text-muted-foreground">
+            Add options such as Size or Colour, with values separated by commas.
+            Leave this empty if the product comes in one version.
+          </p>
+          <OptionEditor
+            optionRows={optionRows}
+            fieldErrors={fieldErrors}
+            onChange={setOptionRows}
           />
-          <ImagePreview imageUrl={imageUrl} />
         </div>
+
+        {hasVariants ? (
+          <div className="flex flex-col gap-5 border-t pt-5">
+            <div className="sm:max-w-56">
+              <TextField
+                name="oldPrice"
+                label="Original price (₹)"
+                defaultValue={values.oldPrice}
+                error={fieldErrors.oldPrice}
+                inputMode="numeric"
+                hint="Shows the item as on sale."
+                isOptional
+              />
+            </div>
+            <VariantTable
+              variantNames={variantNames}
+              savedRows={savedVariantRows}
+              fieldErrors={fieldErrors}
+            />
+          </div>
+        ) : (
+          <div className="grid gap-5 border-t pt-5 sm:grid-cols-3">
+            <TextField
+              name="price"
+              label="Price (₹)"
+              defaultValue={values.price}
+              error={fieldErrors.price}
+              inputMode="numeric"
+            />
+            <TextField
+              name="oldPrice"
+              label="Original price (₹)"
+              defaultValue={values.oldPrice}
+              error={fieldErrors.oldPrice}
+              inputMode="numeric"
+              hint="Shows the item as on sale."
+              isOptional
+            />
+            <TextField
+              name="stock"
+              label="Stock"
+              defaultValue={values.stock}
+              error={fieldErrors.stock}
+              inputMode="numeric"
+            />
+          </div>
+        )}
       </FieldGroup>
 
       <div className="mt-6 flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end">

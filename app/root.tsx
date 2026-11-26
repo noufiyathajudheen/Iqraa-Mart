@@ -8,6 +8,7 @@ import {
   useRouteLoaderData,
 } from "react-router"
 
+import { Toaster } from "~/components/ui/toast"
 import type { Route } from "./+types/root"
 import "./app.css"
 
@@ -39,7 +40,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-  return <Outlet />
+  return (
+    <Toaster>
+      <Outlet />
+    </Toaster>
+  )
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

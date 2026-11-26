@@ -79,6 +79,7 @@ const newAddressKey = "new-address"
 const addressBookUrl = "/account?tab=addresses"
 
 const savedMessageByKey: Record<string, string> = {
+  registered: "Welcome to Iqraa Mart! Your account is ready.",
   profile: "Your profile has been updated.",
   "address-added": "Address added.",
   "address-updated": "Address updated.",
@@ -505,7 +506,7 @@ type ProfileSectionProps = {
   formValues: ProfileDetails
   joinedOn: string
   fieldErrors: FieldErrors
-  showSaved: boolean
+  savedMessage: string | null
 }
 
 function ProfileSection({
@@ -513,7 +514,7 @@ function ProfileSection({
   formValues,
   joinedOn,
   fieldErrors,
-  showSaved,
+  savedMessage,
 }: ProfileSectionProps) {
   const navigation = useNavigation()
   const isSubmitting = isSubmittingForm(navigation.formData, "save-profile", "")
@@ -545,9 +546,9 @@ function ProfileSection({
           </div>
         </div>
 
-        {showSaved && (
+        {savedMessage && (
           <div className="mt-5">
-            <StatusMessage message={savedMessageByKey.profile} />
+            <StatusMessage message={savedMessage} />
           </div>
         )}
 
@@ -982,6 +983,14 @@ export default function Account({
     pageTitle = "Address book"
   }
 
+  let profileSavedMessage: string | null = null
+  if (
+    loaderData.savedKey === "profile" ||
+    loaderData.savedKey === "registered"
+  ) {
+    profileSavedMessage = savedMessageByKey[loaderData.savedKey]
+  }
+
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 md:py-10">
       <Breadcrumb>
@@ -1013,7 +1022,7 @@ export default function Account({
               formValues={profileValues}
               joinedOn={loaderData.joinedOn}
               fieldErrors={profileErrors}
-              showSaved={loaderData.savedKey === "profile"}
+              savedMessage={profileSavedMessage}
             />
           )}
           {loaderData.tab === "addresses" && (

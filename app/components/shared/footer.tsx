@@ -57,6 +57,13 @@ export function Footer({ demoRole }: { demoRole: UserRole }) {
     )
   }
 
+  let visibleVendorLinks = vendorLinks.filter(
+    (link) => link.to !== "/vendor/dashboard"
+  )
+  if (demoRole === "vendor") {
+    visibleVendorLinks = vendorLinks
+  }
+
   return (
     <footer className="bg-secondary text-foreground">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 md:grid-cols-[2fr_3fr] md:py-14">
@@ -73,7 +80,7 @@ export function Footer({ demoRole }: { demoRole: UserRole }) {
         >
           <FooterColumn title="Categories" links={categories} />
           <FooterColumn title="Your account" links={visibleAccountLinks} />
-          <FooterColumn title="For vendors" links={vendorLinks} />
+          <FooterColumn title="For vendors" links={visibleVendorLinks} />
         </nav>
       </div>
 

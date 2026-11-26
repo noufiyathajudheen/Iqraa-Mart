@@ -27,11 +27,7 @@ import {
 import { Button, buttonVariants } from "~/components/ui/button"
 import { categoryList } from "~/lib/mock-data/categories"
 import { vendorList } from "~/lib/mock-data/vendors"
-import {
-  getApprovedProducts,
-  getPercentOff,
-  toProductCardData,
-} from "~/lib/products.server"
+import { getApprovedProducts, toProductCardData } from "~/lib/products.server"
 import { ReceiptRow } from "~/components/shared/receipt"
 import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import type { ProductOption } from "~/lib/types"
@@ -94,11 +90,11 @@ export function loader({ params }: Route.LoaderArgs) {
       images: [product.imageUrl, ...product.extraImageUrls],
       price: product.price,
       oldPrice: product.oldPrice,
-      percentOff: getPercentOff(product),
       stock: product.stock,
       rating: product.rating,
       reviewCount: product.reviewCount,
       options: product.options,
+      variants: product.variants,
       addedOn: product.addedOn,
     },
     category: { name: category.name, slug: category.slug },
@@ -228,18 +224,25 @@ function StockStatus({ stock }: { stock: number }) {
   )
 }
 
-function OptionPicker({ option }: { option: ProductOption }) {
+type OptionPickerProps = {
+  option: ProductOption
+  selectedValue: string
+  onSelect: (optionName: string, value: string) => void
+}
+
+function OptionPicker({ option, selectedValue, onSelect }: OptionPickerProps) {
   return (
     <fieldset>
       <legend className="mb-2 text-sm font-medium">{option.name}</legend>
       <div className="flex flex-wrap gap-2">
-        {option.values.map((value, index) => (
+        {option.values.map((value) => (
           <label key={value} className="cursor-pointer">
             <input
               type="radio"
               name={option.name}
               value={value}
-              defaultChecked={index === 0}
+              checked={value === selectedValue}
+              onChange={() => onSelect(option.name, value)}
               className="peer sr-only"
             />
             <span className="flex h-11 min-w-11 items-center justify-center rounded-md border border-input bg-card px-4 text-sm transition-colors peer-checked:border-foreground peer-checked:bg-foreground peer-checked:text-background peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring pointer-fine:hover:border-foreground/40 pointer-fine:peer-checked:hover:border-foreground">
@@ -317,12 +320,21 @@ type BuyBoxProps = {
   productId: string
   stock: number
   options: ProductOption[]
+  selectedValues: Record<string, string>
+  onSelect: (optionName: string, value: string) => void
 }
 
-function BuyBox({ productId, stock, options }: BuyBoxProps) {
+function BuyBox({
+  productId,
+  stock,
+  options,
+  selectedValues,
+  onSelect,
+}: BuyBoxProps) {
   const fetcher = useFetcher<typeof cartAction>()
   const [quantity, setQuantity] = useState(1)
   const isInStock = stock > 0
+  const shownQuantity = Math.min(quantity, Math.max(stock, 1))
   const submittingIntent = fetcher.formData?.get("intent")
   const isAdding = fetcher.state !== "idle" && submittingIntent === "add"
   const isBuying = fetcher.state !== "idle" && submittingIntent === "buy-now"
@@ -346,13 +358,18 @@ function BuyBox({ productId, stock, options }: BuyBoxProps) {
       >
         <input type="hidden" name="productId" value={productId} />
         {options.map((option) => (
-          <OptionPicker key={option.name} option={option} />
+          <OptionPicker
+            key={option.name}
+            option={option}
+            selectedValue={selectedValues[option.name]}
+            onSelect={onSelect}
+          />
         ))}
 
         <div className="flex flex-wrap items-end gap-x-6 gap-y-4">
           {isInStock && (
             <QuantityPicker
-              quantity={quantity}
+              quantity={shownQuantity}
               maxQuantity={stock}
               onChange={setQuantity}
             />
@@ -460,9 +477,53 @@ function VendorCard({ vendor }: VendorCardProps) {
   )
 }
 
+function getSavingPercent(price: number, oldPrice: number | null) {
+  if (!oldPrice || oldPrice <= price) {
+    return 0
+  }
+  return Math.round(((oldPrice - price) / oldPrice) * 100)
+}
+
+function getSelectedValues(
+  options: ProductOption[],
+  chosenValues: Record<string, string>
+) {
+  const selectedValues: Record<string, string> = {}
+  for (const option of options) {
+    const chosenValue = chosenValues[option.name]
+    if (option.values.includes(chosenValue)) {
+      selectedValues[option.name] = chosenValue
+    } else {
+      selectedValues[option.name] = option.values[0]
+    }
+  }
+  return selectedValues
+}
+
 export default function ProductDetails({ loaderData }: Route.ComponentProps) {
   const { product, category, vendor, relatedProducts } = loaderData
   const reviewWord = product.reviewCount === 1 ? "review" : "reviews"
+  const [chosenValues, setChosenValues] = useState<Record<string, string>>({})
+
+  const selectedValues = getSelectedValues(product.options, chosenValues)
+  const selectedVariantName = product.options
+    .map((option) => selectedValues[option.name])
+    .join(" / ")
+  const selectedVariant = product.variants.find(
+    (variant) => variant.name === selectedVariantName
+  )
+
+  let price = product.price
+  let stock = product.stock
+  if (selectedVariant) {
+    price = selectedVariant.price
+    stock = selectedVariant.stock
+  }
+  const savingPercent = getSavingPercent(price, product.oldPrice)
+
+  function handleSelect(optionName: string, value: string) {
+    setChosenValues({ ...selectedValues, [optionName]: value })
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 md:py-10">
@@ -522,13 +583,13 @@ export default function ProductDetails({ loaderData }: Route.ComponentProps) {
 
           <div className="flex flex-wrap items-center gap-3">
             <Price
-              price={product.price}
-              oldPrice={product.oldPrice}
+              price={price}
+              oldPrice={savingPercent > 0 ? product.oldPrice : null}
               size="large"
             />
-            {product.percentOff > 0 && (
+            {savingPercent > 0 && (
               <span className="rounded-sm bg-accent px-2 py-1 text-sm font-semibold text-accent-foreground tabular-nums">
-                {product.percentOff}% off
+                {savingPercent}% off
               </span>
             )}
           </div>
@@ -539,8 +600,10 @@ export default function ProductDetails({ loaderData }: Route.ComponentProps) {
 
           <BuyBox
             productId={product.id}
-            stock={product.stock}
+            stock={stock}
             options={product.options}
+            selectedValues={selectedValues}
+            onSelect={handleSelect}
           />
 
           <VendorCard vendor={vendor} />

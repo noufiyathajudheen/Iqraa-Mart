@@ -21,6 +21,7 @@ import type {
   UserRole,
 } from "~/lib/types"
 import { formatPrice } from "~/lib/utils"
+import { getVariantPrice } from "~/lib/variants"
 
 type ShopperSessionData = {
   cartItems: CartItem[]
@@ -64,7 +65,8 @@ export function commitShopperSession(session: ShopperSession) {
 }
 
 export function getCartItems(session: ShopperSession) {
-  return session.get("cartItems") ?? []
+  const cartItems = session.get("cartItems") ?? []
+  return cartItems.filter((item) => findProductById(item.productId))
 }
 
 export function getWishlistIds(session: ShopperSession) {
@@ -109,7 +111,7 @@ export function getCartSummary(cartItems: CartItem[]) {
     const product = findProductById(item.productId)
     if (product) {
       cartCount += item.quantity
-      cartTotal += product.price * item.quantity
+      cartTotal += getVariantPrice(product, item.variant ?? "") * item.quantity
     }
   }
 

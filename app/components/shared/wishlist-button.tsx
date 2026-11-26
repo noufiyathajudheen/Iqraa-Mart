@@ -1,6 +1,7 @@
 import { HeartIcon } from "lucide-react"
 import { useFetcher, useRouteLoaderData } from "react-router"
 
+import { toast } from "~/components/ui/toast"
 import { cn } from "~/lib/utils"
 import type { loader as storeLayoutLoader } from "~/routes/layouts/store-layout"
 
@@ -30,8 +31,21 @@ export function WishlistButton({
     ? `Remove ${productName} from wishlist`
     : `Save ${productName} to wishlist`
 
+  function showToast() {
+    let title = "Saved to wishlist"
+    if (isSaved) {
+      title = "Removed from wishlist"
+    }
+    toast.add({ title, description: productName, type: "success" })
+  }
+
   return (
-    <fetcher.Form method="post" action="/wishlist" className={className}>
+    <fetcher.Form
+      method="post"
+      action="/wishlist"
+      onSubmit={showToast}
+      className={className}
+    >
       <input type="hidden" name="productId" value={productId} />
       <button
         type="submit"

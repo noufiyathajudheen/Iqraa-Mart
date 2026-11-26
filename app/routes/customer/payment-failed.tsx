@@ -1,6 +1,9 @@
 import { Link, redirect } from "react-router"
 
-import { PaymentResult } from "~/components/shared/payment-result"
+import {
+  PaymentResult,
+  PaymentResultDialog,
+} from "~/components/shared/payment-result"
 import { buttonVariants } from "~/components/ui/button"
 import { getPaymentMethodName } from "~/lib/cart"
 import { getDemoOrder, getShopperSession } from "~/lib/session.server"
@@ -29,23 +32,36 @@ export function meta() {
 
 export default function PaymentFailed({ loaderData }: Route.ComponentProps) {
   return (
-    <PaymentResult
-      tone="failed"
-      title="Payment failed"
-      description="Your bank declined the payment. You were not charged, and your cart is still saved."
-      orderId={loaderData.orderId}
-      total={loaderData.total}
-      paymentMethodName={loaderData.paymentMethodName}
-    >
-      <Link to="/payment" className={cn(buttonVariants(), buttonSizeStyle)}>
-        Try again
-      </Link>
-      <Link
-        to="/checkout?step=payment"
-        className={cn(buttonVariants({ variant: "outline" }), buttonSizeStyle)}
+    <>
+      <PaymentResultDialog
+        tone="failed"
+        title="Payment failed"
+        description="The payment didn't go through. Your cart is still saved."
+        total={loaderData.total}
+        actionLabel="Try again"
+        actionTo="/payment"
+      />
+      <PaymentResult
+        tone="failed"
+        title="Payment failed"
+        description="Your bank declined the payment. You were not charged, and your cart is still saved."
+        orderId={loaderData.orderId}
+        total={loaderData.total}
+        paymentMethodName={loaderData.paymentMethodName}
       >
-        Use another payment method
-      </Link>
-    </PaymentResult>
+        <Link to="/payment" className={cn(buttonVariants(), buttonSizeStyle)}>
+          Try again
+        </Link>
+        <Link
+          to="/checkout?step=payment"
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            buttonSizeStyle
+          )}
+        >
+          Use another payment method
+        </Link>
+      </PaymentResult>
+    </>
   )
 }

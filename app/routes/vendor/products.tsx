@@ -300,7 +300,7 @@ function ProductTableRow({ product }: { product: ProductRow }) {
           />
           <div className="min-w-0">
             <Link
-              to={`/product/${product.slug}`}
+              to={`/vendor/products/${product.id}/edit`}
               className="text-sm font-medium whitespace-normal underline-offset-4 hover:text-primary hover:underline"
             >
               {product.name}

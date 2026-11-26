@@ -10,6 +10,7 @@ import { getDemoOrder, getShopperSession } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import type { DemoPaymentStatus } from "~/lib/types"
 import { cn, formatDate, formatPrice } from "~/lib/utils"
+import { getVariantPrice } from "~/lib/variants"
 import type { Route } from "./+types/order-confirmation"
 import { Receipt, ReceiptRow, ReceiptTotal } from "~/components/shared/receipt"
 
@@ -54,7 +55,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       variant: item.variant,
       vendorName: vendor ? vendor.name : "",
       quantity: item.quantity,
-      lineTotal: product.price * item.quantity,
+      lineTotal: getVariantPrice(product, item.variant) * item.quantity,
     })
   }
 

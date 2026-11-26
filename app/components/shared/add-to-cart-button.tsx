@@ -1,7 +1,9 @@
 import { CheckIcon, ShoppingBagIcon } from "lucide-react"
+import { useEffect } from "react"
 import { useFetcher } from "react-router"
 
 import { Button } from "~/components/ui/button"
+import { toast } from "~/components/ui/toast"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { action as cartAction } from "~/routes/customer/cart"
@@ -25,6 +27,21 @@ export function AddToCartButton({
   const isAdding = fetcher.state !== "idle"
   const errorMessage = fetcher.data?.error
   const wasAdded = fetcher.state === "idle" && fetcher.data?.error === null
+
+  useEffect(() => {
+    if (fetcher.state !== "idle" || !fetcher.data) {
+      return
+    }
+    if (fetcher.data.error) {
+      toast.add({ title: fetcher.data.error, type: "error" })
+    } else {
+      toast.add({
+        title: "Added to cart",
+        description: productName,
+        type: "success",
+      })
+    }
+  }, [fetcher.state, fetcher.data, productName])
 
   let label = "Add to cart"
   if (isAdding) {

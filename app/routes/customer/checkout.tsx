@@ -35,6 +35,7 @@ import {
 } from "~/lib/cart"
 import { findProductById } from "~/lib/mock-data/products"
 import { vendorList } from "~/lib/mock-data/vendors"
+import { saveDemoOrder } from "~/lib/orders.server"
 import {
   clearCheckout,
   commitShopperSession,
@@ -51,6 +52,7 @@ import type {
   ShippingAddress,
 } from "~/lib/types"
 import { cn, formatPrice } from "~/lib/utils"
+import { getVariantPrice, getVariantStock } from "~/lib/variants"
 import type { Route } from "./+types/checkout"
 import { PageHeader } from "~/components/shared/page-header"
 import { Receipt, ReceiptRow, ReceiptTotal } from "~/components/shared/receipt"
@@ -126,7 +128,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     if (!product) {
       continue
     }
-    if (item.quantity > product.stock) {
+    const variant = item.variant ?? ""
+    if (item.quantity > getVariantStock(product, variant)) {
       throw redirect("/cart")
     }
     const vendor = vendorList.find((vendor) => vendor.id === product.vendorId)
@@ -137,7 +140,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       variant: item.variant ?? "",
       vendorName: vendor ? vendor.name : "",
       quantity: item.quantity,
-      lineTotal: product.price * item.quantity,
+      lineTotal: getVariantPrice(product, variant) * item.quantity,
     })
   }
 
@@ -387,7 +390,10 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "place-order") {
     for (const item of cartItems) {
       const product = findProductById(item.productId)
-      if (!product || item.quantity > product.stock) {
+      if (
+        !product ||
+        item.quantity > getVariantStock(product, item.variant ?? "")
+      ) {
         return actionError(
           "Some items are no longer available. Go back to your cart to fix them."
         )
@@ -432,6 +438,7 @@ export async function action({ request }: Route.ActionArgs) {
       paymentStatus: isCashOnDelivery ? "cash-on-delivery" : "awaiting",
     }
     session.set("demoOrder", order)
+    saveDemoOrder(order, getDemoUser(session).id)
 
     let nextPath = "/payment"
     if (isCashOnDelivery) {

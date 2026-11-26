@@ -57,8 +57,10 @@ const adminRoutes = [
   route("admin/vendors", "routes/admin/vendors.tsx"),
   route("admin/vendors/new", "routes/admin/vendor-new.tsx"),
   route("admin/products", "routes/admin/products.tsx"),
+  route("admin/products/new", "routes/admin/product-new.tsx"),
   route("admin/products/:productId/edit", "routes/admin/product-edit.tsx"),
   route("admin/orders", "routes/admin/orders.tsx"),
+  route("admin/reviews", "routes/admin/reviews.tsx"),
   route("admin/orders/:orderId", "routes/admin/order-details.tsx"),
   route("admin/commission", "routes/admin/commission.tsx"),
   route("admin/refunds", "routes/admin/refunds.tsx"),
@@ -80,4 +82,5 @@ export default [
   layout("routes/layouts/vendor-layout.tsx", vendorRoutes),
   layout("routes/layouts/admin-layout.tsx", adminRoutes),
   route("demo-role", "routes/demo-role.tsx"),
+  route("uploads/:fileName", "routes/uploads.tsx"),
 ] satisfies RouteConfig

@@ -2,6 +2,7 @@ import { couponList } from "~/lib/mock-data/coupons"
 import { findProductById } from "~/lib/mock-data/products"
 import type { CartItem, CheckoutOption, Coupon, Product } from "~/lib/types"
 import { formatPrice } from "~/lib/utils"
+import { getVariantPrice } from "~/lib/variants"
 
 export function readVariant(product: Product, formData: FormData) {
   const chosenValues: string[] = []
@@ -33,7 +34,7 @@ export function getCartSubtotal(cartItems: CartItem[]) {
   for (const item of cartItems) {
     const product = findProductById(item.productId)
     if (product) {
-      subtotal += product.price * item.quantity
+      subtotal += getVariantPrice(product, item.variant ?? "") * item.quantity
     }
   }
   return subtotal

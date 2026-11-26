@@ -25,6 +25,7 @@ import {
 import { buttonSizeStyle } from "~/lib/styles"
 import type { CartItem, Product } from "~/lib/types"
 import { cn, formatPrice } from "~/lib/utils"
+import { getVariantPrice, getVariantStock } from "~/lib/variants"
 import type { Route } from "./+types/cart"
 import { PageHeader } from "~/components/shared/page-header"
 import { Receipt, ReceiptRow, ReceiptTotal } from "~/components/shared/receipt"
@@ -87,6 +88,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     }
 
     const variant = item.variant ?? ""
+    const price = getVariantPrice(product, variant)
     const line: CartLine = {
       key: `${product.id}-${variant}`,
       productId: product.id,
@@ -95,11 +97,11 @@ export async function loader({ request }: Route.LoaderArgs) {
       imageUrl: product.imageUrl,
       variant,
       variantLabel: describeVariant(product, variant),
-      price: product.price,
+      price,
       oldPrice: product.oldPrice,
       quantity: item.quantity,
-      stock: product.stock,
-      lineTotal: product.price * item.quantity,
+      stock: getVariantStock(product, variant),
+      lineTotal: price * item.quantity,
     }
 
     subtotal += line.lineTotal
@@ -253,22 +255,22 @@ export async function action({ request }: Route.ActionArgs) {
     newQuantity = existingItem.quantity + quantity
   }
 
-  if (product.stock === 0) {
-    return data({ error: "This product is out of stock." }, { status: 400 })
+  const stock = getVariantStock(product, variant)
+  if (stock === 0) {
+    return data({ error: "This item is out of stock." }, { status: 400 })
   }
 
-  let otherVariantsQuantity = 0
-  for (const item of otherItems) {
-    if (item.productId === productId) {
-      otherVariantsQuantity += item.quantity
+  let quantityToCheck = newQuantity
+  if (product.variants.length === 0) {
+    for (const item of otherItems) {
+      if (item.productId === productId) {
+        quantityToCheck += item.quantity
+      }
     }
   }
 
-  if (newQuantity + otherVariantsQuantity > product.stock) {
-    return data(
-      { error: `Only ${product.stock} left in stock.` },
-      { status: 400 }
-    )
+  if (quantityToCheck > stock) {
+    return data({ error: `Only ${stock} left in stock.` }, { status: 400 })
   }
 
   const updatedItem = { productId, variant, quantity: newQuantity }
