@@ -1,3 +1,4 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CircleAlertIcon,
   CircleCheckIcon,
@@ -6,10 +7,17 @@ import {
   PlusIcon,
   Trash2Icon,
 } from "lucide-react"
-import type { ReactNode } from "react"
-import { data, Form, Link, redirect, useNavigation } from "react-router"
+import { useState, type ReactNode } from "react"
+import { Link, useSearchParams } from "react-router"
 
-import { AccountNav, type AccountPage } from "~/components/shared/account-nav"
+import { AccountNav } from "~/components/shared/account-nav"
+import { AddressDetails, AddressForm } from "~/components/shared/address-form"
+import { PageHeader } from "~/components/shared/page-header"
+import {
+  ErrorState,
+  LoadingState,
+  SignInPrompt,
+} from "~/components/shared/page-states"
 import { Badge } from "~/components/ui/badge"
 import {
   Breadcrumb,
@@ -19,7 +27,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb"
-import { buttonVariants, Button } from "~/components/ui/button"
+import { Button } from "~/components/ui/button"
 import {
   Dialog,
   DialogClose,
@@ -37,371 +45,27 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { customerList } from "~/lib/mock-data/customers"
+import { toast } from "~/components/ui/toast"
+import { getErrorMessage, getFieldErrors } from "~/lib/api/client"
 import {
-  commitShopperSession,
-  getSavedAddresses,
-  getShopperSession,
-  requireDemoRole,
-} from "~/lib/session.server"
+  addressListQuery,
+  deleteAddress,
+  profileQuery,
+  updateAddress,
+  updateProfile,
+  type ProfileInput,
+} from "~/lib/api/customer"
+import type { ApiAddress, ApiProfile } from "~/lib/api/types"
 import { buttonSizeStyle } from "~/lib/styles"
-import type { Address, ProfileDetails } from "~/lib/types"
 import { cn, formatDate } from "~/lib/utils"
-import type { Route } from "./+types/account"
-import { PageHeader } from "~/components/shared/page-header"
+import { signedIn, toAuthUser } from "~/store/auth-slice"
+import { useAppDispatch, useAppSelector } from "~/store/store"
 
-type FieldErrors = Record<string, string>
-
-type AddressValues = {
-  label: string
-  fullName: string
-  phone: string
-  line1: string
-  line2: string
-  city: string
-  state: string
-  postalCode: string
-  country: string
-}
-
-type ActionResult = {
-  editing: string
-  error: string | null
-  fieldErrors: FieldErrors
-  profileValues: ProfileDetails | null
-  addressValues: AddressValues | null
-}
-
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const postalCodePattern = /^[A-Za-z0-9 -]{3,10}$/
+const newAddressKey = "new"
 const maxAddressCount = 5
-const newAddressKey = "new-address"
-const addressBookUrl = "/account?tab=addresses"
-
-const savedMessageByKey: Record<string, string> = {
-  registered: "Welcome to Iqraa Mart! Your account is ready.",
-  profile: "Your profile has been updated.",
-  "address-added": "Address added.",
-  "address-updated": "Address updated.",
-  "address-deleted": "Address deleted.",
-  "address-default": "Default address updated.",
-}
-
-const emptyResult: ActionResult = {
-  editing: "",
-  error: null,
-  fieldErrors: {},
-  profileValues: null,
-  addressValues: null,
-}
-
-function findCustomer(customerId: string) {
-  const customer = customerList.find((customer) => customer.id === customerId)
-  if (!customer) {
-    throw data("Customer not found", { status: 404 })
-  }
-  return customer
-}
-
-export async function loader({ request }: Route.LoaderArgs) {
-  const demoUser = await requireDemoRole(request, "customer")
-  const customer = findCustomer(demoUser.id)
-  const session = await getShopperSession(request)
-
-  const savedDetails = session.get("profileDetails")
-  let profile: ProfileDetails = {
-    name: customer.name,
-    email: customer.email,
-    phone: customer.phone,
-  }
-  if (savedDetails) {
-    profile = savedDetails
-  }
-
-  const url = new URL(request.url)
-  const tabParam = url.searchParams.get("tab")
-  let tab: AccountPage = "profile"
-  if (tabParam === "addresses") {
-    tab = "addresses"
-  }
-
-  return {
-    tab,
-    profile,
-    joinedOn: customer.joinedOn,
-    addressList: getSavedAddresses(session, customer.id),
-    editing: url.searchParams.get("edit") ?? "",
-    savedKey: url.searchParams.get("saved") ?? "",
-  }
-}
 
 export function meta() {
   return [{ title: "My account | Iqraa Mart" }]
-}
-
-function readText(formData: FormData, name: string) {
-  return String(formData.get(name) ?? "").trim()
-}
-
-function readProfile(formData: FormData) {
-  const profile: ProfileDetails = {
-    name: readText(formData, "name"),
-    email: readText(formData, "email").toLowerCase(),
-    phone: readText(formData, "phone"),
-  }
-  return profile
-}
-
-function readAddressValues(formData: FormData) {
-  const values: AddressValues = {
-    label: readText(formData, "label"),
-    fullName: readText(formData, "fullName"),
-    phone: readText(formData, "phone"),
-    line1: readText(formData, "line1"),
-    line2: readText(formData, "line2"),
-    city: readText(formData, "city"),
-    state: readText(formData, "state"),
-    postalCode: readText(formData, "postalCode"),
-    country: readText(formData, "country"),
-  }
-  return values
-}
-
-function getPhoneError(phone: string) {
-  const phoneDigits = phone.replace(/\D/g, "")
-  if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-    return "Enter a phone number with 7 to 15 digits."
-  }
-  if (/[^\d\s()+-]/.test(phone)) {
-    return "Use only digits, spaces, brackets, + and -."
-  }
-  return null
-}
-
-function getProfileErrors(profile: ProfileDetails, customerId: string) {
-  const fieldErrors: FieldErrors = {}
-
-  if (profile.name.length < 2) {
-    fieldErrors.name = "Enter your full name, at least 2 characters."
-  } else if (profile.name.length > 60) {
-    fieldErrors.name = "Keep your name under 60 characters."
-  }
-
-  const otherCustomerWithEmail = customerList.find(
-    (customer) => customer.email === profile.email && customer.id !== customerId
-  )
-  if (!emailPattern.test(profile.email)) {
-    fieldErrors.email = "Enter a valid email, like name@example.com."
-  } else if (otherCustomerWithEmail) {
-    fieldErrors.email = "This email is already used by another account."
-  }
-
-  const phoneError = getPhoneError(profile.phone)
-  if (phoneError) {
-    fieldErrors.phone = phoneError
-  }
-
-  return fieldErrors
-}
-
-function getAddressErrors(values: AddressValues) {
-  const fieldErrors: FieldErrors = {}
-
-  if (values.label === "") {
-    fieldErrors.label = "Enter a label, like Home or Work."
-  } else if (values.label.length > 30) {
-    fieldErrors.label = "Keep the label under 30 characters."
-  }
-  if (values.fullName.length < 2) {
-    fieldErrors.fullName = "Enter the name of the person receiving orders."
-  }
-  const phoneError = getPhoneError(values.phone)
-  if (phoneError) {
-    fieldErrors.phone = phoneError
-  }
-  if (values.line1 === "") {
-    fieldErrors.line1 = "Enter a street address."
-  } else if (values.line1.length > 100) {
-    fieldErrors.line1 = "Keep the street address under 100 characters."
-  }
-  if (values.line2.length > 100) {
-    fieldErrors.line2 = "Keep this line under 100 characters."
-  }
-  if (values.city === "") {
-    fieldErrors.city = "Enter a city."
-  }
-  if (values.state === "") {
-    fieldErrors.state = "Enter a state."
-  }
-  if (!postalCodePattern.test(values.postalCode)) {
-    fieldErrors.postalCode = "Enter a valid postal code, 3 to 10 characters."
-  }
-  if (values.country === "") {
-    fieldErrors.country = "Enter a country."
-  }
-
-  return fieldErrors
-}
-
-function actionError(result: ActionResult) {
-  return data(result, { status: 400 })
-}
-
-export async function action({ request }: Route.ActionArgs) {
-  const demoUser = await requireDemoRole(request, "customer")
-  const session = await getShopperSession(request)
-  const formData = await request.formData()
-  const intent = readText(formData, "intent")
-  const addressList = getSavedAddresses(session, demoUser.id)
-  const addressId = readText(formData, "addressId")
-
-  async function saveAndRedirect(savedKey: string) {
-    let nextUrl = `/account?saved=${savedKey}`
-    if (savedKey.startsWith("address-")) {
-      nextUrl = `${addressBookUrl}&saved=${savedKey}`
-    }
-    return redirect(nextUrl, {
-      headers: { "Set-Cookie": await commitShopperSession(session) },
-    })
-  }
-
-  if (intent === "save-profile") {
-    const profile = readProfile(formData)
-    const fieldErrors = getProfileErrors(profile, demoUser.id)
-    if (Object.keys(fieldErrors).length > 0) {
-      return actionError({
-        ...emptyResult,
-        editing: "profile",
-        fieldErrors,
-        profileValues: profile,
-      })
-    }
-    session.set("profileDetails", profile)
-    return saveAndRedirect("profile")
-  }
-
-  if (intent === "save-address") {
-    const values = readAddressValues(formData)
-    const fieldErrors = getAddressErrors(values)
-    if (Object.keys(fieldErrors).length > 0) {
-      return actionError({
-        ...emptyResult,
-        editing: addressId,
-        fieldErrors,
-        addressValues: values,
-      })
-    }
-
-    if (addressId === newAddressKey) {
-      if (addressList.length >= maxAddressCount) {
-        return actionError({
-          ...emptyResult,
-          error: `You can save up to ${maxAddressCount} addresses. Delete one to add another.`,
-        })
-      }
-      const newAddress: Address = {
-        ...values,
-        id: crypto.randomUUID(),
-        customerId: demoUser.id,
-        isDefault: addressList.length === 0,
-      }
-      session.set("savedAddresses", [...addressList, newAddress])
-      return saveAndRedirect("address-added")
-    }
-
-    const existingAddress = addressList.find(
-      (address) => address.id === addressId
-    )
-    if (!existingAddress) {
-      return actionError({
-        ...emptyResult,
-        error: "This address no longer exists.",
-      })
-    }
-    const updatedList = addressList.map((address) => {
-      if (address.id === addressId) {
-        return { ...address, ...values }
-      }
-      return address
-    })
-    session.set("savedAddresses", updatedList)
-    return saveAndRedirect("address-updated")
-  }
-
-  if (intent === "delete-address") {
-    const addressToDelete = addressList.find(
-      (address) => address.id === addressId
-    )
-    if (!addressToDelete) {
-      return actionError({
-        ...emptyResult,
-        error: "This address no longer exists.",
-      })
-    }
-    const remainingList = addressList.filter(
-      (address) => address.id !== addressId
-    )
-    if (addressToDelete.isDefault && remainingList.length > 0) {
-      remainingList[0] = { ...remainingList[0], isDefault: true }
-    }
-    session.set("savedAddresses", remainingList)
-    return saveAndRedirect("address-deleted")
-  }
-
-  if (intent === "make-default-address") {
-    const newDefault = addressList.find((address) => address.id === addressId)
-    if (!newDefault) {
-      return actionError({
-        ...emptyResult,
-        error: "This address no longer exists.",
-      })
-    }
-    const updatedList = addressList.map((address) => {
-      return { ...address, isDefault: address.id === addressId }
-    })
-    session.set("savedAddresses", updatedList)
-    return saveAndRedirect("address-default")
-  }
-
-  return actionError({ ...emptyResult, error: "Something went wrong." })
-}
-
-function StatusMessage({ message }: { message: string }) {
-  return (
-    <p
-      role="status"
-      className="flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
-    >
-      <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
-      {message}
-    </p>
-  )
-}
-
-function ErrorMessage({ message }: { message: string }) {
-  return (
-    <p
-      role="alert"
-      className="flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
-      {message}
-    </p>
-  )
-}
-
-function isSubmittingForm(
-  formData: FormData | undefined,
-  intent: string,
-  addressId: string
-) {
-  if (!formData) {
-    return false
-  }
-  return (
-    formData.get("intent") === intent &&
-    String(formData.get("addressId") ?? "") === addressId
-  )
 }
 
 function getInitials(name: string) {
@@ -427,39 +91,32 @@ function PanelHeader({ id, title, children }: PanelHeaderProps) {
   )
 }
 
-type FormFieldProps = {
-  idPrefix: string
+type ProfileFieldProps = {
   name: string
   label: string
   defaultValue: string
   autoComplete: string
   error: string | undefined
   type?: string
-  isOptional?: boolean
   className?: string
 }
 
-function FormField({
-  idPrefix,
+function ProfileField({
   name,
   label,
   defaultValue,
   autoComplete,
   error,
   type = "text",
-  isOptional = false,
   className,
-}: FormFieldProps) {
-  const inputId = `${idPrefix}-${name}`
+}: ProfileFieldProps) {
+  const inputId = `profile-${name}`
   const errorId = `${inputId}-error`
 
   return (
     <Field data-invalid={error ? true : undefined} className={className}>
       <FieldLabel htmlFor={inputId} className="text-sm">
         {label}
-        {isOptional && (
-          <span className="font-normal text-muted-foreground">(optional)</span>
-        )}
       </FieldLabel>
       <Input
         id={inputId}
@@ -467,7 +124,6 @@ function FormField({
         type={type}
         defaultValue={defaultValue}
         autoComplete={autoComplete}
-        required={!isOptional}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         className="h-11 px-3 text-base md:text-sm"
@@ -479,50 +135,113 @@ function FormField({
   )
 }
 
-type FormButtonsProps = {
-  submitLabel: string
-  isSubmitting: boolean
-}
+function ProfileForm({ profile }: { profile: ApiProfile }) {
+  const queryClient = useQueryClient()
+  const dispatch = useAppDispatch()
+  const [nameError, setNameError] = useState("")
 
-function FormButtons({ submitLabel, isSubmitting }: FormButtonsProps) {
+  const saveMutation = useMutation({
+    mutationFn: (input: ProfileInput) => updateProfile(input),
+    onSuccess(savedProfile) {
+      queryClient.setQueryData(["profile"], savedProfile)
+      dispatch(signedIn(toAuthUser(savedProfile)))
+    },
+  })
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const input: ProfileInput = {
+      full_name: String(formData.get("full_name") ?? "").trim(),
+      phone_number: String(formData.get("phone_number") ?? "").trim(),
+    }
+    if (input.full_name === "") {
+      setNameError("Enter your full name.")
+      return
+    }
+    setNameError("")
+    saveMutation.mutate(input)
+  }
+
+  const fieldErrors = getFieldErrors(saveMutation.error)
+
   return (
-    <div className="mt-6 flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:justify-end">
-      <Link
-        to={addressBookUrl}
-        preventScrollReset
-        className={cn(buttonVariants({ variant: "ghost" }), buttonSizeStyle)}
-      >
-        Cancel
-      </Link>
-      <Button type="submit" disabled={isSubmitting} className={buttonSizeStyle}>
-        {isSubmitting ? "Saving..." : submitLabel}
-      </Button>
-    </div>
+    <form
+      onSubmit={handleSubmit}
+      noValidate
+      className="mt-6 flex flex-col gap-5 border-t pt-6"
+    >
+      {saveMutation.isSuccess && (
+        <p
+          role="status"
+          className="flex items-center gap-2 rounded-md bg-secondary px-4 py-3 text-sm text-secondary-foreground"
+        >
+          <CircleCheckIcon aria-hidden="true" className="size-4 shrink-0" />
+          Your details are saved.
+        </p>
+      )}
+      {saveMutation.isError && Object.keys(fieldErrors).length === 0 && (
+        <p
+          role="alert"
+          className="flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
+        >
+          <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
+          {getErrorMessage(saveMutation.error)}
+        </p>
+      )}
+      <FieldGroup className="grid gap-5 sm:grid-cols-2">
+        <ProfileField
+          name="full_name"
+          label="Full name"
+          defaultValue={profile.full_name}
+          autoComplete="name"
+          error={nameError || fieldErrors.full_name}
+        />
+        <ProfileField
+          name="phone_number"
+          label="Phone"
+          type="tel"
+          defaultValue={profile.phone_number ?? ""}
+          autoComplete="tel"
+          error={fieldErrors.phone_number}
+        />
+      </FieldGroup>
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          disabled={saveMutation.isPending}
+          className={cn(buttonSizeStyle, "w-full sm:w-auto")}
+        >
+          {saveMutation.isPending ? "Saving..." : "Save changes"}
+        </Button>
+      </div>
+    </form>
   )
 }
 
-type ProfileSectionProps = {
-  savedProfile: ProfileDetails
-  formValues: ProfileDetails
-  joinedOn: string
-  fieldErrors: FieldErrors
-  savedMessage: string | null
-}
+function ProfileSection() {
+  const profileResult = useQuery(profileQuery)
 
-function ProfileSection({
-  savedProfile,
-  formValues,
-  joinedOn,
-  fieldErrors,
-  savedMessage,
-}: ProfileSectionProps) {
-  const navigation = useNavigation()
-  const isSubmitting = isSubmittingForm(navigation.formData, "save-profile", "")
+  if (profileResult.isPending) {
+    return <LoadingState label="Loading your profile" />
+  }
+
+  if (profileResult.isError) {
+    return (
+      <ErrorState
+        title="We couldn't load your profile"
+        error={profileResult.error}
+        onRetry={() => profileResult.refetch()}
+      />
+    )
+  }
+
+  const profile = profileResult.data
 
   return (
     <section
       aria-labelledby="profile-heading"
-      className="overflow-hidden rounded-md border bg-card text-card-foreground"
+      className="overflow-hidden rounded-xl border bg-card text-card-foreground"
     >
       <PanelHeader id="profile-heading" title="Personal details" />
       <div className="p-5 sm:p-6">
@@ -531,200 +250,40 @@ function ProfileSection({
             aria-hidden="true"
             className="flex size-16 shrink-0 items-center justify-center rounded-full bg-primary text-xl font-semibold text-primary-foreground sm:size-20 sm:text-2xl"
           >
-            {getInitials(savedProfile.name)}
+            {getInitials(profile.full_name)}
           </div>
           <div className="min-w-0">
             <p className="truncate text-lg font-semibold">
-              {savedProfile.name}
+              {profile.full_name}
             </p>
             <p className="truncate text-sm text-muted-foreground">
-              {savedProfile.email}
+              {profile.email}
             </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Member since {formatDate(joinedOn)}
-            </p>
+            {profile.date_joined && (
+              <p className="text-sm text-muted-foreground">
+                Member since {formatDate(profile.date_joined)}
+              </p>
+            )}
           </div>
         </div>
-
-        {savedMessage && (
-          <div className="mt-5">
-            <StatusMessage message={savedMessage} />
-          </div>
-        )}
-
-        <Form
-          method="post"
-          noValidate
-          preventScrollReset
-          className="mt-6 border-t pt-6"
-        >
-          <input type="hidden" name="intent" value="save-profile" />
-          <FieldGroup className="grid gap-5 sm:grid-cols-2">
-            <FormField
-              idPrefix="profile"
-              name="name"
-              label="Full name"
-              defaultValue={formValues.name}
-              autoComplete="name"
-              error={fieldErrors.name}
-              className="sm:col-span-2"
-            />
-            <FormField
-              idPrefix="profile"
-              name="email"
-              label="Email"
-              type="email"
-              defaultValue={formValues.email}
-              autoComplete="email"
-              error={fieldErrors.email}
-            />
-            <FormField
-              idPrefix="profile"
-              name="phone"
-              label="Phone"
-              type="tel"
-              defaultValue={formValues.phone}
-              autoComplete="tel"
-              error={fieldErrors.phone}
-            />
-          </FieldGroup>
-          <div className="mt-6 flex justify-end">
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className={cn(buttonSizeStyle, "w-full sm:w-auto")}
-            >
-              {isSubmitting ? "Saving..." : "Save changes"}
-            </Button>
-          </div>
-        </Form>
+        <ProfileForm profile={profile} />
       </div>
     </section>
   )
 }
 
-type AddressFormProps = {
-  addressKey: string
-  values: AddressValues
-  fieldErrors: FieldErrors
-}
-
-function AddressForm({ addressKey, values, fieldErrors }: AddressFormProps) {
-  const navigation = useNavigation()
-  const isSubmitting = isSubmittingForm(
-    navigation.formData,
-    "save-address",
-    addressKey
-  )
-  const isNew = addressKey === newAddressKey
-  const idPrefix = `address-${addressKey}`
-
-  return (
-    <Form
-      method="post"
-      noValidate
-      preventScrollReset
-      className="rounded-md border p-4 sm:p-5"
-    >
-      <input type="hidden" name="intent" value="save-address" />
-      <input type="hidden" name="addressId" value={addressKey} />
-      <h3 className="text-base font-semibold">
-        {isNew ? "Add a new address" : "Edit address"}
-      </h3>
-      <FieldGroup className="mt-5 grid gap-5 sm:grid-cols-2">
-        <FormField
-          idPrefix={idPrefix}
-          name="label"
-          label="Label"
-          defaultValue={values.label}
-          autoComplete="off"
-          error={fieldErrors.label}
-          className="sm:col-span-2"
-        />
-        <FormField
-          idPrefix={idPrefix}
-          name="fullName"
-          label="Full name"
-          defaultValue={values.fullName}
-          autoComplete="name"
-          error={fieldErrors.fullName}
-        />
-        <FormField
-          idPrefix={idPrefix}
-          name="phone"
-          label="Phone"
-          type="tel"
-          defaultValue={values.phone}
-          autoComplete="tel"
-          error={fieldErrors.phone}
-        />
-        <FormField
-          idPrefix={idPrefix}
-          name="line1"
-          label="Street address"
-          defaultValue={values.line1}
-          autoComplete="address-line1"
-          error={fieldErrors.line1}
-          className="sm:col-span-2"
-        />
-        <FormField
-          idPrefix={idPrefix}
-          name="line2"
-          label="Apartment, suite, etc."
-          defaultValue={values.line2}
-          autoComplete="address-line2"
-          error={fieldErrors.line2}
-          isOptional
-          className="sm:col-span-2"
-        />
-        <FormField
-          idPrefix={idPrefix}
-          name="city"
-          label="City"
-          defaultValue={values.city}
-          autoComplete="address-level2"
-          error={fieldErrors.city}
-        />
-        <FormField
-          idPrefix={idPrefix}
-          name="state"
-          label="State"
-          defaultValue={values.state}
-          autoComplete="address-level1"
-          error={fieldErrors.state}
-        />
-        <FormField
-          idPrefix={idPrefix}
-          name="postalCode"
-          label="Postal code"
-          defaultValue={values.postalCode}
-          autoComplete="postal-code"
-          error={fieldErrors.postalCode}
-        />
-        <FormField
-          idPrefix={idPrefix}
-          name="country"
-          label="Country"
-          defaultValue={values.country}
-          autoComplete="country-name"
-          error={fieldErrors.country}
-        />
-      </FieldGroup>
-      <FormButtons
-        submitLabel={isNew ? "Add address" : "Save address"}
-        isSubmitting={isSubmitting}
-      />
-    </Form>
-  )
-}
-
-function DeleteAddressDialog({ address }: { address: Address }) {
-  const navigation = useNavigation()
-  const isDeleting = isSubmittingForm(
-    navigation.formData,
-    "delete-address",
-    address.id
-  )
+function DeleteAddressDialog({ address }: { address: ApiAddress }) {
+  const queryClient = useQueryClient()
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteAddress(address.id),
+    onSuccess() {
+      queryClient.invalidateQueries({ queryKey: ["addresses"] })
+      toast.add({ title: "Address deleted", type: "success" })
+    },
+    onError(error) {
+      toast.add({ title: getErrorMessage(error), type: "error" })
+    },
+  })
 
   return (
     <Dialog>
@@ -745,89 +304,93 @@ function DeleteAddressDialog({ address }: { address: Address }) {
             Delete this address?
           </DialogTitle>
           <DialogDescription className="text-sm">
-            {address.label} at {address.line1} will be removed from your saved
-            addresses.
-            {address.isDefault &&
-              " Another saved address will become your default."}
+            {address.address_line1}, {address.city} will be removed from your
+            saved addresses.
           </DialogDescription>
         </DialogHeader>
-        <Form method="post" preventScrollReset>
-          <input type="hidden" name="intent" value="delete-address" />
-          <input type="hidden" name="addressId" value={address.id} />
-          <DialogFooter className="gap-3">
-            <DialogClose
-              render={<Button variant="outline" className={buttonSizeStyle} />}
-            >
-              Keep address
-            </DialogClose>
-            <Button
-              type="submit"
-              variant="destructive"
-              disabled={isDeleting}
-              className={buttonSizeStyle}
-            >
-              {isDeleting ? "Deleting..." : "Delete address"}
-            </Button>
-          </DialogFooter>
-        </Form>
+        <DialogFooter className="gap-3">
+          <DialogClose
+            render={<Button variant="outline" className={buttonSizeStyle} />}
+          >
+            Keep address
+          </DialogClose>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={deleteMutation.isPending}
+            onClick={() => deleteMutation.mutate()}
+            className={buttonSizeStyle}
+          >
+            {deleteMutation.isPending ? "Deleting..." : "Delete address"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
 
-function AddressCard({ address }: { address: Address }) {
-  const navigation = useNavigation()
-  const isMakingDefault = isSubmittingForm(
-    navigation.formData,
-    "make-default-address",
-    address.id
-  )
+type AddressCardProps = {
+  address: ApiAddress
+  onEdit: () => void
+}
+
+function AddressCard({ address, onEdit }: AddressCardProps) {
+  const queryClient = useQueryClient()
+  const defaultMutation = useMutation({
+    mutationFn: () =>
+      updateAddress(address.id, {
+        label: address.label,
+        recipient_name: address.recipient_name,
+        phone_number: address.phone_number,
+        address_line1: address.address_line1,
+        address_line2: address.address_line2,
+        city: address.city,
+        state: address.state,
+        postal_code: address.postal_code,
+        country: address.country,
+        is_default: true,
+      }),
+    onSuccess() {
+      queryClient.invalidateQueries({ queryKey: ["addresses"] })
+    },
+    onError(error) {
+      toast.add({ title: getErrorMessage(error), type: "error" })
+    },
+  })
 
   return (
-    <article className="flex h-full flex-col rounded-md border p-4">
+    <article className="flex h-full flex-col rounded-xl border p-5">
       <h3 className="flex items-center gap-2 text-sm font-semibold">
-        {address.label}
-        {address.isDefault && (
+        {address.label || "Address"}
+        {address.is_default && (
           <Badge variant="secondary" className="font-medium">
             Default
           </Badge>
         )}
       </h3>
-      <div className="mt-2 text-sm text-muted-foreground">
-        <p className="text-foreground">{address.fullName}</p>
-        <p>
-          {address.line1}
-          {address.line2 && `, ${address.line2}`}
-        </p>
-        <p>
-          {address.city}, {address.state} {address.postalCode}
-        </p>
-        <p>{address.country}</p>
-        <p>{address.phone}</p>
+      <div className="mt-2">
+        <AddressDetails address={address} />
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-1 border-t pt-3">
-        <Link
-          to={`${addressBookUrl}&edit=${address.id}`}
-          preventScrollReset
-          aria-label={`Edit ${address.label} address`}
-          className={cn(buttonVariants({ variant: "ghost" }), buttonSizeStyle)}
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={onEdit}
+          className={buttonSizeStyle}
         >
           <PencilIcon aria-hidden="true" />
           Edit
-        </Link>
-        {!address.isDefault && (
-          <Form method="post" preventScrollReset>
-            <input type="hidden" name="intent" value="make-default-address" />
-            <input type="hidden" name="addressId" value={address.id} />
-            <Button
-              type="submit"
-              variant="ghost"
-              disabled={isMakingDefault}
-              className={buttonSizeStyle}
-            >
-              {isMakingDefault ? "Saving..." : "Set as default"}
-            </Button>
-          </Form>
+        </Button>
+        {!address.is_default && (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={defaultMutation.isPending}
+            onClick={() => defaultMutation.mutate()}
+            className={buttonSizeStyle}
+          >
+            {defaultMutation.isPending ? "Saving..." : "Set as default"}
+          </Button>
         )}
         <DeleteAddressDialog address={address} />
       </div>
@@ -837,7 +400,7 @@ function AddressCard({ address }: { address: Address }) {
 
 function EmptyAddresses() {
   return (
-    <div className="flex flex-col items-center border border-dashed px-4 py-12 text-center">
+    <div className="flex flex-col items-center rounded-xl bg-muted px-4 py-12 text-center">
       <MapPinIcon aria-hidden="true" className="size-8 text-muted-foreground" />
       <p className="mt-3 font-medium">No saved addresses yet</p>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -847,89 +410,69 @@ function EmptyAddresses() {
   )
 }
 
-type AddressSectionProps = {
-  addressList: Address[]
-  profile: ProfileDetails
-  editing: string
-  savedKey: string
-  actionResult: ActionResult | undefined
-}
+function AddressSection() {
+  const user = useAppSelector((state) => state.auth.user)
+  const addressResult = useQuery(addressListQuery)
+  const [editingKey, setEditingKey] = useState("")
 
-function AddressSection({
-  addressList,
-  profile,
-  editing,
-  savedKey,
-  actionResult,
-}: AddressSectionProps) {
-  const isAdding = editing === newAddressKey
-  const canAddMore = addressList.length < maxAddressCount
-
-  let fieldErrors: FieldErrors = {}
-  let submittedValues: AddressValues | null = null
-  if (actionResult && actionResult.editing === editing) {
-    fieldErrors = actionResult.fieldErrors
-    submittedValues = actionResult.addressValues
+  function handleSaved() {
+    setEditingKey("")
+    toast.add({ title: "Address saved", type: "success" })
   }
 
-  let errorMessage: string | null = null
-  if (actionResult && actionResult.error) {
-    errorMessage = actionResult.error
+  function stopEditing() {
+    setEditingKey("")
   }
 
-  let savedMessage: string | null = null
-  if (savedKey.startsWith("address-") && editing === "") {
-    savedMessage = savedMessageByKey[savedKey] ?? null
+  if (addressResult.isPending) {
+    return <LoadingState label="Loading your addresses" />
   }
 
-  const newAddressValues: AddressValues = submittedValues ?? {
-    label: "",
-    fullName: profile.name,
-    phone: profile.phone,
-    line1: "",
-    line2: "",
-    city: "",
-    state: "",
-    postalCode: "",
-    country: "",
+  if (addressResult.isError) {
+    return (
+      <ErrorState
+        title="We couldn't load your addresses"
+        error={addressResult.error}
+        onRetry={() => addressResult.refetch()}
+      />
+    )
   }
+
+  const addressList = addressResult.data
+  const isAdding = editingKey === newAddressKey
+  const isFull = addressList.length >= maxAddressCount
 
   return (
     <section
       aria-labelledby="addresses-heading"
-      className="overflow-hidden rounded-md border bg-card text-card-foreground"
+      className="overflow-hidden rounded-xl border bg-card text-card-foreground"
     >
       <PanelHeader id="addresses-heading" title="Addresses">
-        {!isAdding && canAddMore && (
-          <Link
-            to={`${addressBookUrl}&edit=${newAddressKey}`}
-            preventScrollReset
-            className={cn(buttonVariants(), buttonSizeStyle)}
+        {!isAdding && !isFull && (
+          <Button
+            type="button"
+            onClick={() => setEditingKey(newAddressKey)}
+            className={buttonSizeStyle}
           >
             <PlusIcon aria-hidden="true" />
             New address
-          </Link>
+          </Button>
         )}
       </PanelHeader>
 
       <div className="flex flex-col gap-4 p-5 sm:p-6">
-        <p className="text-sm text-muted-foreground">
-          {addressList.length} of {maxAddressCount} addresses saved
-        </p>
-        {savedMessage && <StatusMessage message={savedMessage} />}
-        {errorMessage && <ErrorMessage message={errorMessage} />}
-        {!canAddMore && !isAdding && (
+        {isFull && (
           <p className="text-sm text-muted-foreground">
-            You've reached the limit of {maxAddressCount} addresses. Delete one
-            to add another.
+            You can save up to {maxAddressCount} addresses. Delete one to add
+            another.
           </p>
         )}
-
         {isAdding && (
           <AddressForm
-            addressKey={newAddressKey}
-            values={newAddressValues}
-            fieldErrors={fieldErrors}
+            address={null}
+            defaultFullName={user ? user.fullName : ""}
+            onSaved={handleSaved}
+            onCancel={stopEditing}
           />
         )}
 
@@ -938,20 +481,24 @@ function AddressSection({
         {addressList.length > 0 && (
           <ul className="grid gap-4 sm:grid-cols-2">
             {addressList.map((address) => {
-              if (editing === address.id) {
+              if (editingKey === address.id) {
                 return (
                   <li key={address.id} className="sm:col-span-2">
                     <AddressForm
-                      addressKey={address.id}
-                      values={submittedValues ?? address}
-                      fieldErrors={fieldErrors}
+                      address={address}
+                      defaultFullName={address.recipient_name}
+                      onSaved={handleSaved}
+                      onCancel={stopEditing}
                     />
                   </li>
                 )
               }
               return (
                 <li key={address.id}>
-                  <AddressCard address={address} />
+                  <AddressCard
+                    address={address}
+                    onEdit={() => setEditingKey(address.id)}
+                  />
                 </li>
               )
             })}
@@ -962,37 +509,18 @@ function AddressSection({
   )
 }
 
-export default function Account({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
-  let editing = loaderData.editing
-  if (actionData && actionData.editing !== "") {
-    editing = actionData.editing
-  }
-
-  let profileErrors: FieldErrors = {}
-  let profileValues = loaderData.profile
-  if (actionData && actionData.profileValues) {
-    profileErrors = actionData.fieldErrors
-    profileValues = actionData.profileValues
-  }
+export default function Account() {
+  const user = useAppSelector((state) => state.auth.user)
+  const [searchParams] = useSearchParams()
+  const isAddressTab = searchParams.get("tab") === "addresses"
 
   let pageTitle = "My profile"
-  if (loaderData.tab === "addresses") {
+  if (isAddressTab) {
     pageTitle = "Address book"
   }
 
-  let profileSavedMessage: string | null = null
-  if (
-    loaderData.savedKey === "profile" ||
-    loaderData.savedKey === "registered"
-  ) {
-    profileSavedMessage = savedMessageByKey[loaderData.savedKey]
-  }
-
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:py-10">
+    <div className="mx-auto w-full max-w-7xl px-4 py-10 md:px-6 md:py-16">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -1011,47 +539,21 @@ export default function Account({
         </BreadcrumbList>
       </Breadcrumb>
 
-      <PageHeader title={pageTitle} className="mt-4" />
+      <PageHeader isLarge title={pageTitle} className="mt-4" />
 
-      <div className="mt-6 grid items-start gap-6 md:grid-cols-[15rem_1fr]">
-        <AccountNav activePage={loaderData.tab} />
+      <div className="mt-8 flex flex-col gap-8 md:gap-10">
+        <AccountNav activePage={isAddressTab ? "addresses" : "profile"} />
         <div className="min-w-0">
-          {loaderData.tab === "profile" && (
-            <ProfileSection
-              savedProfile={loaderData.profile}
-              formValues={profileValues}
-              joinedOn={loaderData.joinedOn}
-              fieldErrors={profileErrors}
-              savedMessage={profileSavedMessage}
+          {!user && (
+            <SignInPrompt
+              title="Sign in to see your account"
+              description="Manage your details and saved addresses once you sign in."
             />
           )}
-          {loaderData.tab === "addresses" && (
-            <AddressSection
-              addressList={loaderData.addressList}
-              profile={loaderData.profile}
-              editing={editing}
-              savedKey={loaderData.savedKey}
-              actionResult={actionData}
-            />
-          )}
+          {user && !isAddressTab && <ProfileSection />}
+          {user && isAddressTab && <AddressSection />}
         </div>
       </div>
-    </div>
-  )
-}
-
-export function ErrorBoundary() {
-  return (
-    <div className="mx-auto max-w-3xl px-4 py-14">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        We couldn't load your profile
-      </h1>
-      <p className="mt-2 text-muted-foreground">
-        Please refresh the page or try again in a moment.
-      </p>
-      <Link to="/" className={cn(buttonVariants(), buttonSizeStyle, "mt-6")}>
-        Back to home
-      </Link>
     </div>
   )
 }

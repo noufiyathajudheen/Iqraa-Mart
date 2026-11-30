@@ -1,8 +1,15 @@
+import { useQuery } from "@tanstack/react-query"
 import { ChevronRightIcon, PackageIcon } from "lucide-react"
-import { Link } from "react-router"
+import { Link, useSearchParams } from "react-router"
 
 import { AccountNav } from "~/components/shared/account-nav"
-import { OrderStatusBadge } from "~/components/shared/order-status-badge"
+import { ApiStatusBadge } from "~/components/shared/order-status-badge"
+import { PageHeader } from "~/components/shared/page-header"
+import {
+  ErrorState,
+  LoadingState,
+  SignInPrompt,
+} from "~/components/shared/page-states"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -12,90 +19,21 @@ import {
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb"
 import { buttonVariants } from "~/components/ui/button"
-import { orderList } from "~/lib/mock-data/orders"
-import { findProductById } from "~/lib/mock-data/products"
-import { requireDemoRole } from "~/lib/session.server"
+import { toNumber } from "~/lib/api/client"
+import { orderListQuery } from "~/lib/api/orders"
+import type { ApiOrderSummary } from "~/lib/api/types"
 import { buttonSizeStyle } from "~/lib/styles"
-import type { OrderStatus } from "~/lib/types"
-import { cn, formatDate, formatPrice } from "~/lib/utils"
-import type { Route } from "./+types/orders"
-import { PageHeader } from "~/components/shared/page-header"
-
-type ItemPreview = {
-  productId: string
-  name: string
-  imageUrl: string
-}
-
-type OrderSummary = {
-  id: string
-  placedOn: string
-  status: OrderStatus
-  total: number
-  itemCount: number
-  itemNames: string
-  previewList: ItemPreview[]
-}
-
-const maxPreviewCount = 3
-
-function describeItems(nameList: string[]) {
-  if (nameList.length === 1) {
-    return nameList[0]
-  }
-  const otherCount = nameList.length - 1
-  return `${nameList[0]} and ${otherCount} more`
-}
-
-export async function loader({ request }: Route.LoaderArgs) {
-  const demoUser = await requireDemoRole(request, "customer")
-
-  const customerOrders = orderList.filter(
-    (order) => order.customerId === demoUser.id
-  )
-  const newestFirst = [...customerOrders].sort((first, second) =>
-    second.placedOn.localeCompare(first.placedOn)
-  )
-
-  const orderSummaryList: OrderSummary[] = newestFirst.map((order) => {
-    let itemCount = 0
-    const previewList: ItemPreview[] = []
-    for (const item of order.items) {
-      itemCount += item.quantity
-      const product = findProductById(item.productId)
-      if (product && previewList.length < maxPreviewCount) {
-        previewList.push({
-          productId: product.id,
-          name: item.productName,
-          imageUrl: product.imageUrl,
-        })
-      }
-    }
-
-    return {
-      id: order.id,
-      placedOn: order.placedOn,
-      status: order.status,
-      total: order.total,
-      itemCount,
-      itemNames: describeItems(order.items.map((item) => item.productName)),
-      previewList,
-    }
-  })
-
-  return { orderSummaryList }
-}
+import { cn, formatDate, formatPrice, toDisplayName } from "~/lib/utils"
+import { useAppSelector } from "~/store/store"
 
 export function meta() {
   return [{ title: "My orders | Iqraa Mart" }]
 }
 
-function OrderCard({ order }: { order: OrderSummary }) {
-  const detailsUrl = `/account/orders/${order.id}`
-  let itemCountText = `${order.itemCount} items`
-  if (order.itemCount === 1) {
-    itemCountText = "1 item"
-  }
+function OrderCard({ order }: { order: ApiOrderSummary }) {
+  const detailsUrl = `/account/orders/${order.order_reference}`
+  const previewList = order.preview_images.slice(0, 3)
+  const itemWord = order.item_count === 1 ? "item" : "items"
 
   return (
     <article className="relative h-full bg-card p-4 text-card-foreground outline-offset-[-2px] outline-ring transition-colors has-[a:focus-visible]:outline-2 sm:p-5 pointer-fine:hover:bg-muted/60">
@@ -107,39 +45,45 @@ function OrderCard({ order }: { order: OrderSummary }) {
               className="outline-none after:absolute after:inset-0"
             >
               <span className="sr-only">View order </span>
-              {order.id}
+              {order.order_reference}
             </Link>
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Placed on {formatDate(order.placedOn)}
+            Placed on {formatDate(order.created_at)}
           </p>
         </div>
-        <OrderStatusBadge status={order.status} />
+        <ApiStatusBadge status={order.status} />
       </div>
 
       <div className="mt-4 flex items-center gap-3">
-        <div className="flex shrink-0 -space-x-3">
-          {order.previewList.map((preview) => (
-            <img
-              key={preview.productId}
-              src={preview.imageUrl}
-              alt=""
-              loading="lazy"
-              className="size-12 rounded-sm border-2 border-card bg-muted object-cover sm:size-14"
-            />
-          ))}
+        {previewList.length > 0 && (
+          <div className="flex shrink-0 -space-x-3">
+            {previewList.map((imageUrl) => (
+              <img
+                key={imageUrl}
+                src={imageUrl}
+                alt=""
+                className="size-20 rounded-lg border-2 border-card bg-muted object-cover"
+              />
+            ))}
+          </div>
+        )}
+        <div className="min-w-0 text-sm">
+          <p className="line-clamp-2 text-base font-medium">
+            {order.item_names.map(toDisplayName).join(", ")}
+          </p>
+          <p className="text-muted-foreground">
+            {order.item_count} {itemWord}
+          </p>
         </div>
-        <p className="min-w-0 text-sm">
-          <span className="line-clamp-2">{order.itemNames}</span>
-        </p>
       </div>
 
-      <div className="mt-4 flex items-center justify-between gap-3 border-t border-dashed pt-3 text-sm">
-        <p className="text-muted-foreground">
-          {itemCountText} ·{" "}
+      <div className="mt-4 flex items-center justify-between gap-3 border-t pt-4 text-sm">
+        <p className="flex items-center gap-2 text-muted-foreground">
           <span className="font-semibold text-foreground tabular-nums">
-            {formatPrice(order.total)}
+            {formatPrice(toNumber(order.grand_total))}
           </span>
+          <ApiStatusBadge status={order.payment_status} />
         </p>
         <span
           aria-hidden="true"
@@ -155,7 +99,7 @@ function OrderCard({ order }: { order: OrderSummary }) {
 
 function EmptyOrders() {
   return (
-    <div className="flex flex-col items-center border border-dashed px-6 py-16 text-center">
+    <div className="flex flex-col items-center rounded-xl bg-muted px-6 py-16 text-center">
       <PackageIcon
         aria-hidden="true"
         className="size-10 text-muted-foreground"
@@ -174,16 +118,94 @@ function EmptyOrders() {
   )
 }
 
-export default function Orders({ loaderData }: Route.ComponentProps) {
-  const { orderSummaryList } = loaderData
+type OrderPaginationProps = {
+  page: number
+  hasPrevious: boolean
+  hasNext: boolean
+}
 
-  let countText = `${orderSummaryList.length} orders`
-  if (orderSummaryList.length === 1) {
-    countText = "1 order"
+function OrderPagination({ page, hasPrevious, hasNext }: OrderPaginationProps) {
+  if (!hasPrevious && !hasNext) {
+    return null
+  }
+
+  const linkStyle = cn(buttonVariants({ variant: "outline" }), buttonSizeStyle)
+
+  return (
+    <nav
+      aria-label="Order pages"
+      className="mt-8 flex items-center justify-center gap-4"
+    >
+      {hasPrevious && (
+        <Link to={`/account/orders?page=${page - 1}`} className={linkStyle}>
+          Previous
+        </Link>
+      )}
+      <span className="text-sm text-muted-foreground tabular-nums">
+        Page {page}
+      </span>
+      {hasNext && (
+        <Link to={`/account/orders?page=${page + 1}`} className={linkStyle}>
+          Next
+        </Link>
+      )}
+    </nav>
+  )
+}
+
+function OrderList() {
+  const [searchParams] = useSearchParams()
+  let page = Number(searchParams.get("page") ?? 1)
+  if (!Number.isInteger(page) || page < 1) {
+    page = 1
+  }
+  const orderResult = useQuery(orderListQuery(page))
+
+  if (orderResult.isPending) {
+    return <LoadingState label="Loading your orders" />
+  }
+
+  if (orderResult.isError) {
+    return (
+      <ErrorState
+        title="We couldn't load your orders"
+        error={orderResult.error}
+        onRetry={() => orderResult.refetch()}
+      />
+    )
+  }
+
+  const orderPage = orderResult.data
+  if (orderPage.results.length === 0) {
+    return <EmptyOrders />
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 md:py-10">
+    <>
+      <ul className="grid gap-4">
+        {orderPage.results.map((order) => (
+          <li
+            key={order.order_reference}
+            className="overflow-hidden rounded-xl border"
+          >
+            <OrderCard order={order} />
+          </li>
+        ))}
+      </ul>
+      <OrderPagination
+        page={page}
+        hasPrevious={orderPage.previous !== null}
+        hasNext={orderPage.next !== null}
+      />
+    </>
+  )
+}
+
+export default function Orders() {
+  const user = useAppSelector((state) => state.auth.user)
+
+  return (
+    <div className="mx-auto w-full max-w-7xl px-4 py-10 md:px-6 md:py-16">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -202,47 +224,21 @@ export default function Orders({ loaderData }: Route.ComponentProps) {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <PageHeader
-        title="My orders"
-        description={orderSummaryList.length > 0 ? countText : undefined}
-        className="mt-4"
-      />
+      <PageHeader isLarge title="My orders" className="mt-4" />
 
-      <div className="mt-6 grid items-start gap-6 md:grid-cols-[15rem_1fr]">
+      <div className="mt-8 flex flex-col gap-8 md:gap-10">
         <AccountNav activePage="orders" />
         <div className="min-w-0">
-          {orderSummaryList.length === 0 ? (
-            <EmptyOrders />
+          {user ? (
+            <OrderList />
           ) : (
-            <ul className="grid gap-4 lg:grid-cols-2">
-              {orderSummaryList.map((order) => (
-                <li
-                  key={order.id}
-                  className="overflow-hidden rounded-lg border"
-                >
-                  <OrderCard order={order} />
-                </li>
-              ))}
-            </ul>
+            <SignInPrompt
+              title="Sign in to see your orders"
+              description="Your order history and invoices are saved to your account."
+            />
           )}
         </div>
       </div>
-    </div>
-  )
-}
-
-export function ErrorBoundary() {
-  return (
-    <div className="mx-auto max-w-3xl px-4 py-14">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        We couldn't load your orders
-      </h1>
-      <p className="mt-2 text-muted-foreground">
-        Please refresh the page or try again in a moment.
-      </p>
-      <Link to="/" className={cn(buttonVariants(), buttonSizeStyle, "mt-6")}>
-        Back to home
-      </Link>
     </div>
   )
 }
