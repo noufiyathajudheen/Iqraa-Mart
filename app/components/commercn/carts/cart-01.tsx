@@ -4,6 +4,7 @@ import { Link } from "react-router"
 
 import { Card, CardDescription, CardTitle } from "~/components/ui/card"
 import { Button } from "~/components/ui/button"
+import { productPhotoStyle } from "~/lib/styles"
 import { cn, formatPrice } from "~/lib/utils"
 
 export type ShoppingCartOneItem = {
@@ -38,9 +39,7 @@ export function ShoppingCartOne({
   const canIncrease =
     item.maxQuantity === undefined || quantity < item.maxQuantity
 
-  const image = (
-    <img src={item.image} alt="" className="h-full w-full object-cover" />
-  )
+  const image = <img src={item.image} alt="" className={productPhotoStyle} />
 
   return (
     <Card
@@ -54,12 +53,12 @@ export function ShoppingCartOne({
           to={item.href}
           tabIndex={-1}
           aria-hidden="true"
-          className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-sm bg-muted sm:h-24 sm:w-24"
+          className="isolate h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted sm:h-36 sm:w-36"
         >
           {image}
         </Link>
       ) : (
-        <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-sm bg-muted sm:h-24 sm:w-24">
+        <div className="isolate h-24 w-24 flex-shrink-0 overflow-hidden rounded-lg bg-muted sm:h-36 sm:w-36">
           {image}
         </div>
       )}
@@ -67,12 +66,7 @@ export function ShoppingCartOne({
       <div className="flex min-w-0 flex-1 flex-col space-y-4">
         <div className="flex gap-4">
           <div className="min-w-0 flex-1">
-            {item.category && (
-              <CardDescription className="text-sm">
-                {item.category}
-              </CardDescription>
-            )}
-            <CardTitle className="text-base">
+            <CardTitle className="text-lg font-medium tracking-tight">
               {item.href ? (
                 <Link
                   to={item.href}
@@ -84,6 +78,11 @@ export function ShoppingCartOne({
                 item.name
               )}
             </CardTitle>
+            {item.category && (
+              <CardDescription className="mt-0.5 text-sm">
+                {item.category}
+              </CardDescription>
+            )}
           </div>
 
           {onRemove && (
@@ -101,11 +100,11 @@ export function ShoppingCartOne({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center rounded-md border border-input bg-card text-foreground">
+          <div className="flex items-center rounded-full border border-input bg-card text-foreground">
             <Button
               variant="ghost"
               size="icon"
-              className="size-10 rounded-md hover:bg-muted"
+              className="size-10 rounded-full hover:bg-muted"
               disabled={disabled || !onQuantityChange || !canDecrease}
               onClick={() => onQuantityChange?.(quantity - 1)}
               aria-label={`Decrease quantity of ${item.name}`}
@@ -122,7 +121,7 @@ export function ShoppingCartOne({
             <Button
               variant="ghost"
               size="icon"
-              className="size-10 rounded-md hover:bg-muted"
+              className="size-10 rounded-full hover:bg-muted"
               disabled={disabled || !onQuantityChange || !canIncrease}
               onClick={() => onQuantityChange?.(quantity + 1)}
               aria-label={`Increase quantity of ${item.name}`}
@@ -131,7 +130,7 @@ export function ShoppingCartOne({
             </Button>
           </div>
 
-          <p className="text-lg font-semibold tracking-tight tabular-nums">
+          <p className="text-lg font-medium tabular-nums">
             <span className="sr-only">Line total </span>
             {formatPrice(item.price * quantity)}
           </p>

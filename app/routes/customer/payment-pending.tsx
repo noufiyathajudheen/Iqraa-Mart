@@ -1,77 +1,70 @@
-import { Form, Link, redirect, useNavigation } from "react-router"
+import { useQuery } from "@tanstack/react-query"
+import { useEffect } from "react"
+import { Link, useNavigate, useSearchParams } from "react-router"
 
 import { PaymentResult } from "~/components/shared/payment-result"
-import { Button, buttonVariants } from "~/components/ui/button"
-import { getPaymentMethodName } from "~/lib/cart"
-import {
-  commitShopperSession,
-  getDemoOrder,
-  getShopperSession,
-} from "~/lib/session.server"
+import { buttonVariants } from "~/components/ui/button"
+import { toNumber } from "~/lib/api/client"
+import { orderQuery } from "~/lib/api/orders"
+import { endPaymentCheck, hasPaymentCheck } from "~/lib/payment-check"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
-import type { Route } from "./+types/payment-pending"
+import { useAppSelector } from "~/store/store"
 
-export async function loader({ request }: Route.LoaderArgs) {
-  const session = await getShopperSession(request)
-  const order = getDemoOrder(session)
-
-  if (!order || order.paymentStatus !== "pending") {
-    throw redirect("/")
-  }
-
-  return {
-    orderId: order.id,
-    total: order.total,
-    paymentMethodName: getPaymentMethodName(order.paymentMethod),
-  }
-}
+const checkEveryMilliseconds = 5000
 
 export function meta() {
   return [{ title: "Payment pending | Iqraa Mart" }]
 }
 
-export async function action({ request }: Route.ActionArgs) {
-  const session = await getShopperSession(request)
-  const order = getDemoOrder(session)
-
-  if (!order || order.paymentStatus !== "pending") {
-    throw redirect("/")
-  }
-
-  session.set("demoOrder", { ...order, paymentStatus: "paid" })
-  return redirect("/payment/success", {
-    headers: { "Set-Cookie": await commitShopperSession(session) },
+export default function PaymentPending() {
+  const navigate = useNavigate()
+  const user = useAppSelector((state) => state.auth.user)
+  const [searchParams] = useSearchParams()
+  const orderReference = searchParams.get("order") ?? ""
+  const orderResult = useQuery({
+    ...orderQuery(orderReference),
+    enabled: user !== null && orderReference !== "",
+    refetchInterval: checkEveryMilliseconds,
   })
-}
 
-export default function PaymentPending({ loaderData }: Route.ComponentProps) {
-  const navigation = useNavigation()
-  const isChecking = navigation.state !== "idle"
+  const paymentStatus = orderResult.data
+    ? orderResult.data.payment_status.toUpperCase()
+    : ""
+
+  useEffect(() => {
+    if (paymentStatus === "PAID") {
+      endPaymentCheck(orderReference)
+      navigate(`/payment/success?order=${orderReference}`, { replace: true })
+    } else if (paymentStatus === "FAILED" && !hasPaymentCheck(orderReference)) {
+      navigate(`/payment/failed?order=${orderReference}`, { replace: true })
+    }
+  }, [paymentStatus, orderReference, navigate])
+
+  let total: number | null = null
+  if (orderResult.data) {
+    total = toNumber(orderResult.data.grand_total)
+  }
 
   return (
     <PaymentResult
       tone="pending"
-      title="Payment pending"
-      description="Your order is placed. We're waiting for your bank to confirm the payment, which can take a few minutes."
-      orderId={loaderData.orderId}
-      total={loaderData.total}
-      paymentMethodName={loaderData.paymentMethodName}
+      title="We're checking your payment"
+      description="It isn't confirmed yet, so please don't pay again. This page checks every few seconds, and you can also come back later from your orders."
+      orderId={orderReference}
+      total={total}
     >
-      <Form method="post">
-        <Button
-          type="submit"
-          disabled={isChecking}
-          className={cn(buttonSizeStyle, "w-full")}
-        >
-          {isChecking ? "Checking..." : "Check payment status"}
-        </Button>
-      </Form>
       <Link
-        to={`/order/${loaderData.orderId}`}
-        className={cn(buttonVariants({ variant: "outline" }), buttonSizeStyle)}
+        to={`/account/orders/${orderReference}`}
+        className={cn(buttonVariants(), buttonSizeStyle)}
       >
         View order
+      </Link>
+      <Link
+        to="/shop"
+        className={cn(buttonVariants({ variant: "outline" }), buttonSizeStyle)}
+      >
+        Continue shopping
       </Link>
     </PaymentResult>
   )

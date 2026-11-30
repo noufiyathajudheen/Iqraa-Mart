@@ -13,12 +13,7 @@ import {
 } from "~/components/ui/dialog"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatPrice } from "~/lib/utils"
-import {
-  Receipt,
-  ReceiptRow,
-  ReceiptTotal,
-  VoidStamp,
-} from "~/components/shared/receipt"
+import { Summary, SummaryRow, SummaryTotal } from "~/components/shared/summary"
 
 type PaymentResultTone = "success" | "failed" | "pending"
 
@@ -27,8 +22,7 @@ type PaymentResultProps = {
   title: string
   description: string
   orderId: string
-  total: number
-  paymentMethodName: string
+  total: number | null
   children: React.ReactNode
 }
 
@@ -60,15 +54,19 @@ export function PaymentResult({
   description,
   orderId,
   total,
-  paymentMethodName,
   children,
 }: PaymentResultProps) {
+  let amountText = "Loading..."
+  if (total !== null) {
+    amountText = formatPrice(total)
+  }
+
   return (
     <div className="mx-auto max-w-xl px-4 py-10 md:py-16">
-      <Receipt className="px-6 pt-8 sm:px-8">
+      <Summary className="p-6 sm:p-10">
         <div className="flex flex-col items-center text-center">
           <ResultIcon tone={tone} />
-          <h1 className="mt-5 text-2xl font-semibold tracking-tight">
+          <h1 className="mt-6 text-3xl font-semibold tracking-tight text-balance md:text-4xl">
             {title}
           </h1>
           <p role="status" className="mt-2 text-muted-foreground">
@@ -76,15 +74,19 @@ export function PaymentResult({
           </p>
         </div>
 
-        <dl className="mt-6 border-t border-dashed pt-3">
-          <ReceiptRow label="Order ID" value={orderId} />
-          <ReceiptRow label="Payment method" value={paymentMethodName} />
-          <ReceiptTotal
+        <dl className="mt-8 border-t border-input pt-4">
+          <SummaryRow label="Order" value={orderId} />
+          <SummaryRow label="Payment method" value="Razorpay" />
+          <SummaryTotal
             label="Amount"
             value={
               <>
-                {tone === "failed" && <VoidStamp label="Not charged" />}{" "}
-                {formatPrice(total)}
+                {tone === "failed" && (
+                  <span className="mr-3 text-sm font-medium text-destructive">
+                    Not paid
+                  </span>
+                )}
+                {amountText}
               </>
             }
           />
@@ -93,7 +95,7 @@ export function PaymentResult({
         <div className="mt-6 flex w-full flex-col gap-3 sm:flex-row sm:justify-center">
           {children}
         </div>
-      </Receipt>
+      </Summary>
     </div>
   )
 }
@@ -119,7 +121,7 @@ export function PaymentResultDialog({
 
   let amountLabel = "Amount paid"
   if (tone === "failed") {
-    amountLabel = "Not charged"
+    amountLabel = "Not paid"
   }
 
   return (
@@ -132,7 +134,7 @@ export function PaymentResultDialog({
           {title}
         </DialogTitle>
         <DialogDescription className="mt-1.5">{description}</DialogDescription>
-        <p className="mt-5 flex items-baseline justify-between border-t border-dashed pt-4 text-left">
+        <p className="mt-5 flex items-baseline justify-between border-t pt-4 text-left">
           <span className="text-sm text-muted-foreground">{amountLabel}</span>
           <span
             className={cn(

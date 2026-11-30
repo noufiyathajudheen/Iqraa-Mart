@@ -1,304 +1,139 @@
-import { CircleCheckIcon, ClockIcon, PackageIcon } from "lucide-react"
-import { data, isRouteErrorResponse, Link, redirect } from "react-router"
+import { useQuery } from "@tanstack/react-query"
+import { CircleCheckIcon, ClockIcon } from "lucide-react"
+import { Link, Navigate } from "react-router"
 
-import { Badge } from "~/components/ui/badge"
+import {
+  DeliveryInfo,
+  OrderTotals,
+  SellerOrderCard,
+} from "~/components/shared/order-parts"
+import {
+  ErrorState,
+  LoadingState,
+  SignInPrompt,
+} from "~/components/shared/page-states"
 import { buttonVariants } from "~/components/ui/button"
-import { deliveryOptionList, getPaymentMethodName } from "~/lib/cart"
-import { findProductById } from "~/lib/mock-data/products"
-import { vendorList } from "~/lib/mock-data/vendors"
-import { getDemoOrder, getShopperSession } from "~/lib/session.server"
+import { canPayOrder, isOrderCancelled, orderQuery } from "~/lib/api/orders"
 import { buttonSizeStyle } from "~/lib/styles"
-import type { DemoPaymentStatus } from "~/lib/types"
-import { cn, formatDate, formatPrice } from "~/lib/utils"
-import { getVariantPrice } from "~/lib/variants"
+import { cn } from "~/lib/utils"
+import { useAppSelector } from "~/store/store"
 import type { Route } from "./+types/order-confirmation"
-import { Receipt, ReceiptRow, ReceiptTotal } from "~/components/shared/receipt"
-
-type OrderLine = {
-  key: string
-  name: string
-  imageUrl: string
-  variant: string
-  vendorName: string
-  quantity: number
-  lineTotal: number
-}
-
-function addDays(isoDate: string, days: number) {
-  const date = new Date(isoDate)
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString()
-}
-
-export async function loader({ request, params }: Route.LoaderArgs) {
-  const session = await getShopperSession(request)
-  const order = getDemoOrder(session)
-
-  if (!order || order.id !== params.orderId) {
-    throw data("Order not found", { status: 404 })
-  }
-  if (order.paymentStatus === "awaiting" || order.paymentStatus === "failed") {
-    throw redirect("/payment")
-  }
-
-  const orderLines: OrderLine[] = []
-  for (const item of order.items) {
-    const product = findProductById(item.productId)
-    if (!product) {
-      continue
-    }
-    const vendor = vendorList.find((vendor) => vendor.id === product.vendorId)
-    orderLines.push({
-      key: `${product.id}-${item.variant}`,
-      name: product.name,
-      imageUrl: product.imageUrl,
-      variant: item.variant,
-      vendorName: vendor ? vendor.name : "",
-      quantity: item.quantity,
-      lineTotal: getVariantPrice(product, item.variant) * item.quantity,
-    })
-  }
-
-  const deliveryOption = deliveryOptionList.find(
-    (option) => option.id === order.deliveryMethod
-  )
-  let deliveryDays = 6
-  if (order.deliveryMethod === "express") {
-    deliveryDays = 2
-  }
-
-  return {
-    order,
-    orderLines,
-    deliveryName: deliveryOption ? deliveryOption.name : "",
-    paymentMethodName: getPaymentMethodName(order.paymentMethod),
-    estimatedDelivery: formatDate(addDays(order.placedOn, deliveryDays)),
-  }
-}
 
 export function meta({ params }: Route.MetaArgs) {
   return [{ title: `Order ${params.orderId} | Iqraa Mart` }]
 }
 
-function StatusBadge({ status }: { status: DemoPaymentStatus }) {
-  if (status === "paid") {
-    return <Badge>Paid</Badge>
+function ConfirmationContent({ orderReference }: { orderReference: string }) {
+  const orderResult = useQuery(orderQuery(orderReference))
+
+  if (orderResult.isPending) {
+    return <LoadingState label="Loading your order" />
   }
-  if (status === "pending") {
+
+  if (orderResult.isError) {
     return (
-      <Badge className="bg-accent text-accent-foreground">
-        Payment pending
-      </Badge>
+      <ErrorState
+        title="We couldn't load this order"
+        error={orderResult.error}
+        onRetry={() => orderResult.refetch()}
+      />
     )
   }
-  return <Badge variant="secondary">Pay on delivery</Badge>
-}
 
-function getStatusMessage(status: DemoPaymentStatus, total: number) {
-  if (status === "pending") {
-    return "Your order is placed. We'll confirm it as soon as your bank approves the payment."
+  const order = orderResult.data
+  if (isOrderCancelled(order)) {
+    return <Navigate to={`/account/orders/${order.order_reference}`} replace />
   }
-  if (status === "cash-on-delivery") {
-    return `Your order is confirmed. Please keep ${formatPrice(total)} ready to pay when it arrives.`
-  }
-  return "Your payment was received and your order is confirmed."
-}
 
-export default function OrderConfirmation({
-  loaderData,
-}: Route.ComponentProps) {
-  const { order, orderLines } = loaderData
-  const isPending = order.paymentStatus === "pending"
-  const firstName = order.address.fullName.split(" ")[0]
+  const isUnpaid = canPayOrder(order)
+  let title = "Thank you, your order is placed"
+  let message = "We'll let you know when each shop ships your items."
+  if (isUnpaid) {
+    title = "Your order is waiting for payment"
+    message = "Pay now to confirm it with the shops."
+  } else if (order.payment_method === "COD") {
+    message = "Please keep the amount ready to pay when it arrives."
+  }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 md:py-12">
-      <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-        <span
-          className={cn(
-            "flex size-12 shrink-0 items-center justify-center rounded-full",
-            isPending
-              ? "bg-accent text-accent-foreground"
-              : "bg-primary text-primary-foreground"
-          )}
-        >
-          {isPending ? (
-            <ClockIcon aria-hidden="true" className="size-6" />
-          ) : (
-            <CircleCheckIcon aria-hidden="true" className="size-6" />
-          )}
-        </span>
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            {isPending ? "Order placed" : `Thank you, ${firstName}!`}
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            {getStatusMessage(order.paymentStatus, order.total)}
-          </p>
-        </div>
+    <>
+      <div className="flex flex-col items-center text-center">
+        {isUnpaid ? (
+          <span className="flex size-14 items-center justify-center rounded-full bg-accent text-accent-foreground">
+            <ClockIcon aria-hidden="true" className="size-7" />
+          </span>
+        ) : (
+          <span className="flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <CircleCheckIcon aria-hidden="true" className="size-7" />
+          </span>
+        )}
+        <h1 className="mt-5 text-4xl font-semibold tracking-tight text-balance md:text-5xl">
+          {title}
+        </h1>
+        <p role="status" className="mt-2 max-w-md text-muted-foreground">
+          Order {order.order_reference}. {message}
+        </p>
       </div>
 
-      <dl className="mt-8 grid gap-4 border-y py-4 text-sm sm:grid-cols-3 sm:gap-0 sm:divide-x sm:*:px-5 sm:*:first:pl-0">
-        <div>
-          <dt className="text-muted-foreground">Order ID</dt>
-          <dd className="mt-1 text-base font-semibold tabular-nums">
-            {order.id}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Placed on</dt>
-          <dd className="mt-1 text-base font-medium">
-            {formatDate(order.placedOn)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Payment</dt>
-          <dd className="mt-1">
-            <StatusBadge status={order.paymentStatus} />
-          </dd>
-        </div>
-      </dl>
-
-      <Receipt className="mt-6">
-        <section aria-labelledby="items-heading">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="items-heading" className="text-base font-semibold">
-              Items
-            </h2>
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <PackageIcon aria-hidden="true" className="size-4" />
-              Estimated delivery by {loaderData.estimatedDelivery}
-            </p>
-          </div>
-          <ul className="mt-4 divide-y">
-            {orderLines.map((line) => (
-              <li key={line.key} className="flex gap-3 py-3">
-                <div className="size-14 shrink-0 overflow-hidden rounded-sm bg-muted">
-                  <img
-                    src={line.imageUrl}
-                    alt=""
-                    className="size-full object-cover"
-                  />
-                </div>
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-medium">{line.name}</p>
-                  <p className="text-muted-foreground">
-                    {line.variant && `${line.variant} · `}Qty {line.quantity}
-                  </p>
-                  <p className="text-muted-foreground">
-                    Sold by {line.vendorName}
-                  </p>
-                </div>
-                <p className="text-sm font-medium tabular-nums">
-                  {formatPrice(line.lineTotal)}
-                </p>
-              </li>
-            ))}
-          </ul>
-
-          <dl className="mt-2 border-t border-dashed pt-3">
-            <ReceiptRow label="Subtotal" value={formatPrice(order.subtotal)} />
-            <ReceiptRow
-              label="Delivery"
-              value={
-                order.deliveryFee === 0
-                  ? "Free"
-                  : formatPrice(order.deliveryFee)
-              }
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
+        <div className="flex flex-col gap-4">
+          {order.seller_orders.map((sellerOrder) => (
+            <SellerOrderCard
+              key={sellerOrder.seller_name}
+              sellerOrder={sellerOrder}
             />
-            {order.couponCode && (
-              <ReceiptRow
-                label={`Discount (${order.couponCode})`}
-                value={`−${formatPrice(order.discount)}`}
-                isSaving
-              />
-            )}
-            <ReceiptTotal label="Total" value={formatPrice(order.total)} />
-          </dl>
-        </section>
-      </Receipt>
-
-      <div className="mt-6 grid gap-6 sm:grid-cols-2">
-        <section
-          aria-labelledby="address-heading"
-          className="rounded-md border bg-card p-5 text-sm text-card-foreground"
-        >
-          <h2 id="address-heading" className="text-base font-semibold">
-            Delivery address
-          </h2>
-          <div className="mt-2 text-muted-foreground">
-            <p className="text-foreground">{order.address.fullName}</p>
-            <p>
-              {order.address.line1}
-              {order.address.line2 && `, ${order.address.line2}`}
-            </p>
-            <p>
-              {order.address.city}, {order.address.state}{" "}
-              {order.address.postalCode}
-            </p>
-            <p>{order.address.country}</p>
-            <p>{order.address.phone}</p>
-          </div>
-        </section>
-        <section
-          aria-labelledby="details-heading"
-          className="rounded-md border bg-card p-5 text-sm text-card-foreground"
-        >
-          <h2 id="details-heading" className="text-base font-semibold">
-            Delivery and payment
-          </h2>
-          <dl className="mt-2 grid gap-2">
-            <div>
-              <dt className="text-muted-foreground">Delivery method</dt>
-              <dd>{loaderData.deliveryName}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Payment method</dt>
-              <dd>{loaderData.paymentMethodName}</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-        <Link to="/shop" className={cn(buttonVariants(), buttonSizeStyle)}>
-          Continue shopping
-        </Link>
-        {isPending && (
+          ))}
+          <DeliveryInfo order={order} />
+        </div>
+        <div className="flex flex-col gap-3">
+          <OrderTotals order={order} />
+          {isUnpaid && (
+            <Link
+              to={`/payment?order=${order.order_reference}`}
+              className={cn(buttonVariants(), buttonSizeStyle, "w-full")}
+            >
+              Pay now
+            </Link>
+          )}
           <Link
-            to="/payment/pending"
+            to={`/account/orders/${order.order_reference}`}
             className={cn(
-              buttonVariants({ variant: "outline" }),
-              buttonSizeStyle
+              buttonVariants({ variant: isUnpaid ? "outline" : "default" }),
+              buttonSizeStyle,
+              "w-full"
             )}
           >
-            Check payment status
+            Track this order
           </Link>
-        )}
+          <Link
+            to="/shop"
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              buttonSizeStyle,
+              "w-full"
+            )}
+          >
+            Continue shopping
+          </Link>
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 
-export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const isNotFound = isRouteErrorResponse(error) && error.status === 404
+export default function OrderConfirmation({ params }: Route.ComponentProps) {
+  const user = useAppSelector((state) => state.auth.user)
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-14">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        {isNotFound ? "Order not found" : "We couldn't load this order"}
-      </h1>
-      <p className="mt-2 text-muted-foreground">
-        {isNotFound
-          ? "This demo only remembers the last order placed in this browser."
-          : "Please refresh the page or try again later."}
-      </p>
-      <Link
-        to="/shop"
-        className={cn(buttonVariants(), buttonSizeStyle, "mt-6")}
-      >
-        Continue shopping
-      </Link>
+    <div className="mx-auto w-full max-w-5xl px-4 py-10 md:py-14">
+      {user ? (
+        <ConfirmationContent orderReference={params.orderId} />
+      ) : (
+        <SignInPrompt
+          title="Sign in to see your order"
+          description="Orders are only visible to the account that placed them."
+        />
+      )}
     </div>
   )
 }
