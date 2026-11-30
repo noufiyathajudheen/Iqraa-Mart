@@ -108,12 +108,6 @@ export type Customer = {
   joinedOn: string
 }
 
-export type ProfileDetails = {
-  name: string
-  email: string
-  phone: string
-}
-
 export type Address = {
   id: string
   customerId: string
@@ -138,12 +132,6 @@ export type Review = {
   title: string
   comment: string
   createdOn: string
-}
-
-export type CartItem = {
-  productId: string
-  variant: string
-  quantity: number
 }
 
 export type OrderStatus =
@@ -182,30 +170,6 @@ export type Order = {
   courier: string | null
   trackingNumber: string | null
   trackingSteps: TrackingStep[]
-}
-
-export type OrderRequestType = "cancel" | "return"
-
-export type OrderRequest = {
-  id: string
-  orderId: string
-  type: OrderRequestType
-  reason: string
-  details: string
-  productIds: string[]
-  submittedOn: string
-}
-
-export type CouponType = "percent" | "fixed"
-
-export type Coupon = {
-  code: string
-  description: string
-  type: CouponType
-  value: number
-  minOrderTotal: number
-  expiresOn: string
-  isActive: boolean
 }
 
 export type VendorStats = {
@@ -284,41 +248,6 @@ export type Payout = {
   method: string
   reference: string | null
   paidOn: string | null
-}
-
-export type ShippingAddress = {
-  fullName: string
-  phone: string
-  line1: string
-  line2: string
-  city: string
-  state: string
-  postalCode: string
-  country: string
-}
-
-export type CheckoutOption = {
-  id: string
-  name: string
-  description: string
-}
-
-export type DemoPaymentStatus =
-  "awaiting" | "paid" | "pending" | "failed" | "cash-on-delivery"
-
-export type DemoOrder = {
-  id: string
-  placedOn: string
-  items: CartItem[]
-  address: ShippingAddress
-  deliveryMethod: string
-  paymentMethod: string
-  couponCode: string | null
-  subtotal: number
-  deliveryFee: number
-  discount: number
-  total: number
-  paymentStatus: DemoPaymentStatus
 }
 
 export type BannerPlacement = "homepage" | "announcement"

@@ -1,7 +1,6 @@
 import {
   CircleAlertIcon,
   CircleCheckIcon,
-  ExternalLinkIcon,
   ImageIcon,
   MapPinIcon,
 } from "lucide-react"
@@ -368,19 +367,7 @@ export default function StoreProfilePage({ loaderData }: Route.ComponentProps) {
       <PageHeader
         title="Store profile"
         description="This is how shoppers see your store."
-      >
-        <Link
-          to={`/store/${loaderData.slug}`}
-          className={cn(
-            buttonVariants({ variant: "outline" }),
-            buttonSizeStyle,
-            "self-start sm:self-auto"
-          )}
-        >
-          <ExternalLinkIcon aria-hidden="true" />
-          View store
-        </Link>
-      </PageHeader>
+      ></PageHeader>
 
       {loaderData.isSaved && !hasErrors && (
         <p

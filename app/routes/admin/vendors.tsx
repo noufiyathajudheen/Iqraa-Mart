@@ -596,16 +596,6 @@ function ViewVendorDialog({ vendor }: { vendor: VendorRow }) {
             {formatPrice(vendor.totalSales)}
           </DetailRow>
           <DetailRow label="Joined">{formatDate(vendor.joinedOn)}</DetailRow>
-          {vendor.status === "active" && (
-            <DetailRow label="Store page">
-              <Link
-                to={`/store/${vendor.slug}`}
-                className="text-primary underline-offset-4 hover:underline"
-              >
-                Open store
-              </Link>
-            </DetailRow>
-          )}
         </dl>
         <DialogFooter className="gap-3">
           <DialogClose

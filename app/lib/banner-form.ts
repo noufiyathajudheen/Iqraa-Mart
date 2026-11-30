@@ -118,7 +118,8 @@ export function getBannerErrors(values: BannerFormValues) {
     fieldErrors.buttonLabel = "Enter a button label from 2 to 24 characters."
   }
   if (!values.linkTo.startsWith("/") || values.linkTo.length > 200) {
-    fieldErrors.linkTo = "Enter a page in this store, like /shop or /deals."
+    fieldErrors.linkTo =
+      "Enter a page in this store, like /shop or /new-arrivals."
   }
 
   if (values.placement === "homepage") {

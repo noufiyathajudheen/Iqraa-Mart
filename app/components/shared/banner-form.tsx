@@ -262,7 +262,7 @@ export function BannerForm({
               label="Links to"
               value={values.linkTo}
               error={fieldErrors.linkTo}
-              hint="A page in this store, like /deals"
+              hint="A page in this store, like /new-arrivals"
               onChange={(value) => updateValue("linkTo", value)}
             />
           </div>

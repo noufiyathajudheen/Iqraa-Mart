@@ -559,14 +559,7 @@ function ViewUserDialog({ user }: { user: UserRow }) {
             <DetailRow label="Orders">{user.orderCount}</DetailRow>
           )}
           {user.shopName && user.shopSlug && (
-            <DetailRow label="Shop">
-              <Link
-                to={`/store/${user.shopSlug}`}
-                className="text-primary underline-offset-4 hover:underline"
-              >
-                {user.shopName}
-              </Link>
-            </DetailRow>
+            <DetailRow label="Shop">{user.shopName}</DetailRow>
           )}
         </dl>
         <DialogFooter className="gap-3">

@@ -63,7 +63,7 @@ export const bannerList: Banner[] = [
     headline: "Meet the newest shops on Iqraa Mart",
     message: "",
     buttonLabel: "Browse shops",
-    linkTo: "/shops",
+    linkTo: "/shop",
     imageUrl: "",
     startsOn: "2026-11-20",
     endsOn: "",
