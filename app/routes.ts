@@ -10,15 +10,17 @@ const publicRoutes = [
   route("shop", "routes/public/products.tsx"),
   route("product/:slug", "routes/public/product-details.tsx"),
   route("category/:slug", "routes/public/category.tsx"),
-  route("deals", "routes/public/deals.tsx"),
   route("new-arrivals", "routes/public/new-arrivals.tsx"),
+  route("deals", "routes/public/deals.tsx"),
   route("bestsellers", "routes/public/bestsellers.tsx"),
   route("shops", "routes/public/shops.tsx"),
-  route("store/:slug", "routes/public/shop-details.tsx"),
+  route("shops/:slug", "routes/public/shop-details.tsx"),
   route("search", "routes/public/search.tsx"),
   route("sell", "routes/public/sell.tsx"),
   route("login", "routes/public/login.tsx"),
   route("register", "routes/public/register.tsx"),
+  route("forgot-password", "routes/public/forgot-password.tsx"),
+  route("reset-password", "routes/public/reset-password.tsx"),
 ]
 
 const customerRoutes = [
@@ -83,4 +85,5 @@ export default [
   layout("routes/layouts/admin-layout.tsx", adminRoutes),
   route("demo-role", "routes/demo-role.tsx"),
   route("uploads/:fileName", "routes/uploads.tsx"),
+  route("api/v1/*", "routes/api-proxy.tsx"),
 ] satisfies RouteConfig

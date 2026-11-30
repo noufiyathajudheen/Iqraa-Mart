@@ -1,334 +1,293 @@
+import { useQuery } from "@tanstack/react-query"
 import {
+  ArrowLeftIcon,
   ArrowRightIcon,
   CheckIcon,
   CopyIcon,
-  MapPinIcon,
-  ShoppingBagIcon,
-  StarIcon,
 } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Link } from "react-router"
 
-import { AddToCartButton } from "~/components/shared/add-to-cart-button"
-import { Price } from "~/components/shared/price"
+import { CategoryPhoto } from "~/components/shared/category-photo"
 import { ProductCard } from "~/components/shared/product-card"
+import { ShopCard } from "~/components/shared/shop-card"
 import { Button, buttonVariants } from "~/components/ui/button"
-import { categoryList } from "~/lib/mock-data/categories"
-import { couponList } from "~/lib/mock-data/coupons"
-import { vendorList } from "~/lib/mock-data/vendors"
+import { toast } from "~/components/ui/toast"
+import {
+  categoryListQuery,
+  describeCouponLimit,
+  getCoupons,
+  getProducts,
+  getSellers,
+  readProductFilters,
+  toProductCardData,
+} from "~/lib/api/catalog"
+import type {
+  ApiCategory,
+  ApiCoupon,
+  ApiProductSummary,
+  ApiSeller,
+} from "~/lib/api/types"
 import type { ProductCardData } from "~/lib/product-listing"
-import { getApprovedProducts, toProductCardData } from "~/lib/products.server"
-import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
-import type { Coupon } from "~/lib/types"
-import { cn, formatDate, formatPrice } from "~/lib/utils"
+import {
+  buttonSizeStyle,
+  productGridStyle,
+  productPhotoStyle,
+} from "~/lib/styles"
+import { cn, formatPrice, getSavingPercent } from "~/lib/utils"
 import type { Route } from "./+types/home"
 
-type CategorySummary = {
-  slug: string
-  name: string
-  imageUrl: string
-  productCount: number
-}
-
-type ShopSummary = {
-  id: string
-  slug: string
-  name: string
-  location: string
-  rating: number
-  imageUrls: string[]
-}
-
+const loadedProductCount = 12
 const sectionProductCount = 4
-const shopPreviewImageCount = 2
+const heroProductCount = 8
+const shopCount = 3
+
+const sectionStyle = "mx-auto max-w-7xl px-4 pt-20 md:px-6 md:pt-32"
 
 const sectionLinkStyle =
   "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-sm text-sm whitespace-nowrap font-medium text-primary underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-fine:hover:underline"
 
-function getSaving(product: ProductCardData) {
-  if (!product.oldPrice) {
-    return 0
+async function loadOrEmpty<Item>(request: Promise<Item[]>) {
+  try {
+    return await request
+  } catch {
+    const emptyList: Item[] = []
+    return emptyList
   }
-  return product.oldPrice - product.price
 }
 
-function compareDeals(first: ProductCardData, second: ProductCardData) {
-  if (first.percentOff !== second.percentOff) {
-    return second.percentOff - first.percentOff
-  }
-  return getSaving(second) - getSaving(first)
+async function loadProducts(ordering: string) {
+  const filters = readProductFilters(new URLSearchParams())
+  filters.ordering = ordering
+  filters.pageSize = loadedProductCount
+  const productPage = await getProducts(filters)
+  return productPage.results
 }
 
-function getCategorySummaries(): CategorySummary[] {
-  const summaries: CategorySummary[] = []
-  for (const category of categoryList) {
-    const categoryProducts = getApprovedProducts()
-      .filter((product) => product.categorySlug === category.slug)
-      .sort((first, second) => second.soldCount - first.soldCount)
-    if (categoryProducts.length > 0) {
-      summaries.push({
-        slug: category.slug,
-        name: category.name,
-        imageUrl: categoryProducts[0].imageUrl,
-        productCount: categoryProducts.length,
-      })
-    }
-  }
-  return summaries
-}
-
-function getShopSummaries(): ShopSummary[] {
-  const activeVendors = vendorList.filter(
-    (vendor) => vendor.status === "active"
+function pickHeroProducts(productList: ApiProductSummary[]) {
+  const inStockList = productList.filter((product) => product.has_stock)
+  inStockList.sort(
+    (first, second) => second.discount_percent - first.discount_percent
   )
-  return activeVendors.map((vendor) => {
-    const shopProducts = getApprovedProducts().filter(
-      (product) => product.vendorId === vendor.id
-    )
-    return {
-      id: vendor.id,
-      slug: vendor.slug,
-      name: vendor.name,
-      location: vendor.location,
-      rating: vendor.rating,
-      imageUrls: shopProducts
-        .slice(0, shopPreviewImageCount)
-        .map((product) => product.imageUrl),
-    }
-  })
+  return inStockList.slice(0, heroProductCount)
 }
 
-export function loader() {
-  const deals = getApprovedProducts()
-    .filter((product) => product.oldPrice !== null)
-    .map(toProductCardData)
-    .sort(compareDeals)
+function pickSections(
+  heroList: ApiProductSummary[],
+  newestList: ApiProductSummary[],
+  popularList: ApiProductSummary[]
+) {
+  const shownIds = heroList.map((product) => product.id)
 
-  const featuredProducts = getApprovedProducts()
-    .filter((product) => product.isFeatured)
-    .slice(0, sectionProductCount)
-
-  const bestSellers = getApprovedProducts()
-    .sort((first, second) => second.soldCount - first.soldCount)
-    .slice(0, sectionProductCount)
-
-  const newestProducts = getApprovedProducts()
-    .sort((first, second) => second.addedOn.localeCompare(first.addedOn))
-    .slice(0, sectionProductCount)
-
-  const offers = couponList.filter((coupon) => coupon.isActive)
+  function takeRow(productList: ApiProductSummary[]) {
+    const unseenList = productList
+      .filter((product) => !shownIds.includes(product.id))
+      .slice(0, sectionProductCount)
+    if (unseenList.length < sectionProductCount) {
+      return []
+    }
+    for (const product of unseenList) {
+      shownIds.push(product.id)
+    }
+    return unseenList
+  }
 
   return {
-    deals,
-    categories: getCategorySummaries(),
-    featured: featuredProducts.map(toProductCardData),
+    bestSellers: takeRow(
+      popularList.filter((product) => product.sold_count > 0)
+    ),
+    newArrivals: takeRow(newestList),
+  }
+}
+
+function getCategoryFallbacks(productList: ApiProductSummary[]) {
+  const fallbackBySlug: Record<string, string> = {}
+  for (const product of productList) {
+    const slug = product.category ? product.category.slug : ""
+    if (product.primary_image && !fallbackBySlug[slug]) {
+      fallbackBySlug[slug] = product.primary_image
+    }
+  }
+  return fallbackBySlug
+}
+
+export async function loader() {
+  const [newestList, popularList, couponList, sellerList] = await Promise.all([
+    loadOrEmpty(loadProducts("-created_at")),
+    loadOrEmpty(loadProducts("-sold_count")),
+    loadOrEmpty(getCoupons()),
+    loadOrEmpty(getSellers()),
+  ])
+  const heroList = pickHeroProducts(newestList)
+  const { bestSellers, newArrivals } = pickSections(
+    heroList,
+    newestList,
+    popularList
+  )
+
+  return {
+    heroProducts: heroList.map(toProductCardData),
     bestSellers: bestSellers.map(toProductCardData),
-    newArrivals: newestProducts.map(toProductCardData),
-    offers,
-    shops: getShopSummaries(),
+    newArrivals: newArrivals.map(toProductCardData),
+    categoryFallbacks: getCategoryFallbacks(newestList),
+    couponList,
+    sellerList,
   }
 }
 
 export function meta() {
   return [
-    { title: "Iqraa Mart | Deals from independent shops" },
+    { title: "Iqraa Mart | Independent shops, one cart" },
     {
       name: "description",
-      content:
-        "Shop this week's deals from independent shops, all in one cart.",
+      content: "Shop products from independent shops and check out once.",
     },
   ]
 }
 
-function DealIntro({ shopCount }: { shopCount: number }) {
-  return (
-    <div className="flex flex-col gap-5 pb-5 md:flex-row md:items-end md:justify-between md:gap-10">
-      <div className="max-w-2xl">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance md:text-4xl">
-          This week's best deals from {shopCount} independent shops
-        </h1>
-        <p className="mt-3 max-w-xl text-base text-muted-foreground">
-          Every deal comes from a different shop. Add any of them to your cart
-          and check out once.
-        </p>
-      </div>
-      <Link
-        to="/deals"
-        className={cn(
-          buttonVariants(),
-          buttonSizeStyle,
-          "self-start md:self-auto"
-        )}
-      >
-        See all deals
-        <ArrowRightIcon aria-hidden="true" />
-      </Link>
-    </div>
-  )
+type HeroTileProps = {
+  product: ProductCardData
+  isLead: boolean
 }
 
-type DealCartActionProps = {
-  deal: ProductCardData
-  isCompact: boolean
-}
-
-function DealCartAction({ deal, isCompact }: DealCartActionProps) {
-  if (!deal.hasOptions) {
-    return (
-      <AddToCartButton
-        productId={deal.id}
-        productName={deal.name}
-        isInStock={deal.stock > 0}
-        isCompact={isCompact}
-      />
-    )
-  }
-
-  if (isCompact) {
-    return (
-      <Link
-        to={`/product/${deal.slug}`}
-        aria-label={`Add to cart: ${deal.name}`}
-        className={cn(buttonVariants(), "size-11")}
-      >
-        <ShoppingBagIcon aria-hidden="true" className="size-5" />
-      </Link>
-    )
-  }
+function HeroTile({ product, isLead }: HeroTileProps) {
+  const savingPercent = getSavingPercent(product.price, product.compareAtPrice)
 
   return (
-    <Link
-      to={`/product/${deal.slug}`}
-      className={cn(buttonVariants(), buttonSizeStyle, "relative z-10")}
-    >
-      <ShoppingBagIcon aria-hidden="true" />
-      Add to cart
-    </Link>
-  )
-}
-
-type DealCellProps = {
-  deal: ProductCardData
-  isFeatured: boolean
-}
-
-function DealCell({ deal, isFeatured }: DealCellProps) {
-  return (
-    <article
+    <li
       className={cn(
-        "group relative flex flex-col rounded-md outline-offset-4 outline-ring has-[a:focus-visible]:outline-2",
-        isFeatured &&
-          "col-span-2 rounded-lg bg-muted p-4 lg:row-span-2 lg:flex-row lg:gap-6 lg:p-6"
+        "w-[82vw] shrink-0 snap-start sm:w-[30rem]",
+        isLead && "sm:w-[34rem] lg:w-[42rem]"
       )}
     >
-      <div
-        className={cn(
-          "relative overflow-hidden rounded-md bg-muted",
-          isFeatured ? "aspect-4/3 lg:aspect-auto lg:flex-1" : "aspect-16/10"
-        )}
+      <Link
+        to={`/product/${product.slug}`}
+        className="group block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
-        <img
-          src={deal.imageUrl}
-          alt=""
-          loading={isFeatured ? "eager" : "lazy"}
-          fetchPriority={isFeatured ? "high" : "auto"}
-          className="absolute inset-0 size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-[1.03]"
-        />
-        <span className="absolute top-2 left-2 rounded-sm bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
-          {deal.percentOff}% off
-        </span>
-      </div>
-      <div
-        className={cn(
-          "flex min-w-0 flex-col",
-          isFeatured && "lg:w-2/5 lg:shrink-0 lg:justify-center"
-        )}
-      >
-        <h2
-          className={cn(
-            "mt-3 font-semibold tracking-tight",
-            isFeatured
-              ? "text-xl md:text-2xl lg:mt-0"
-              : "line-clamp-1 text-sm sm:text-base"
+        <span className="relative isolate block h-[24rem] overflow-hidden rounded-xl bg-muted md:h-[30rem]">
+          {product.imageUrl && (
+            <img
+              src={product.imageUrl}
+              alt=""
+              fetchPriority={isLead ? "high" : "auto"}
+              className={cn(
+                productPhotoStyle,
+                "transition-transform duration-700 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-[1.03]"
+              )}
+            />
           )}
+          {savingPercent > 0 && (
+            <span className="absolute top-4 left-4 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-foreground tabular-nums">
+              {savingPercent}% off
+            </span>
+          )}
+        </span>
+        <span className="flex items-baseline justify-between gap-4 px-1 pt-4">
+          <span className="truncate text-lg font-medium underline-offset-4 pointer-fine:group-hover:underline">
+            {product.name}
+          </span>
+          <span className="flex items-baseline gap-2 whitespace-nowrap tabular-nums">
+            <span className="text-lg font-medium">
+              {formatPrice(product.price)}
+            </span>
+            {savingPercent > 0 && (
+              <s className="text-sm text-muted-foreground">
+                <span className="sr-only">Was </span>
+                {formatPrice(product.compareAtPrice)}
+              </s>
+            )}
+          </span>
+        </span>
+      </Link>
+    </li>
+  )
+}
+
+const arrowStyle =
+  "inline-flex size-12 cursor-pointer items-center justify-center rounded-full border border-input transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-fine:hover:border-foreground"
+
+function Hero({ productList }: { productList: ProductCardData[] }) {
+  const stripRef = useRef<HTMLUListElement>(null)
+
+  function scrollStrip(direction: number) {
+    const strip = stripRef.current
+    if (strip) {
+      strip.scrollBy({ left: direction * strip.clientWidth * 0.6 })
+    }
+  }
+
+  return (
+    <section aria-labelledby="hero-heading" className="pt-10 md:pt-16">
+      <div className="mx-auto flex max-w-7xl flex-col gap-8 px-4 md:px-6 lg:flex-row lg:items-end lg:justify-between lg:gap-16">
+        <h1
+          id="hero-heading"
+          className="max-w-3xl text-5xl leading-[1.02] font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl"
         >
-          <Link
-            to={`/product/${deal.slug}`}
-            className="outline-none after:absolute after:inset-0"
+          Independent shops, one cart
+        </h1>
+        <div className="lg:max-w-sm lg:pb-2">
+          <p className="text-base text-muted-foreground md:text-lg">
+            Fill one cart from different shops and check out once. Pay online or
+            when it arrives.
+          </p>
+          <div className="mt-6 flex flex-wrap gap-3">
+            <Link
+              to="/shop"
+              className={cn(buttonVariants(), buttonSizeStyle, "h-12 px-6")}
+            >
+              Shop all products
+            </Link>
+            <Link
+              to="/deals"
+              className={cn(
+                buttonVariants({ variant: "outline" }),
+                buttonSizeStyle,
+                "h-12 px-6"
+              )}
+            >
+              See deals
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {productList.length > 0 && (
+        <div className="mt-10 md:mt-14">
+          <ul
+            ref={stripRef}
+            aria-label="Products picked for you"
+            className="relative flex snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] gap-4 overflow-x-auto scroll-smooth px-4 py-1 motion-reduce:scroll-auto md:scroll-px-6 md:gap-6 md:px-6 xl:scroll-px-[max(1.5rem,calc((100vw-80rem)/2+1rem))] xl:px-[max(1.5rem,calc((100vw-80rem)/2+1rem))]"
           >
-            {deal.name}
-          </Link>
-        </h2>
-        <p className="mt-1 truncate text-xs text-muted-foreground">
-          <span className="sr-only">Sold by </span>
-          {deal.vendorName}
-          <span aria-hidden="true"> · </span>
-          <span className="sr-only">, in </span>
-          {deal.categoryName}
-        </p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
-          <Price
-            price={deal.price}
-            oldPrice={deal.oldPrice}
-            size={isFeatured ? "large" : "medium"}
-          />
-          {!isFeatured && (
-            <div className="relative z-10 shrink-0">
-              <DealCartAction deal={deal} isCompact />
+            {productList.map((product, index) => (
+              <HeroTile
+                key={product.id}
+                product={product}
+                isLead={index === 0}
+              />
+            ))}
+          </ul>
+          {productList.length > 2 && (
+            <div className="mx-auto mt-6 hidden max-w-7xl justify-end gap-3 px-6 md:flex">
+              <button
+                type="button"
+                onClick={() => scrollStrip(-1)}
+                aria-label="Show previous products"
+                className={arrowStyle}
+              >
+                <ArrowLeftIcon aria-hidden="true" className="size-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollStrip(1)}
+                aria-label="Show more products"
+                className={arrowStyle}
+              >
+                <ArrowRightIcon aria-hidden="true" className="size-5" />
+              </button>
             </div>
           )}
         </div>
-        {isFeatured && (
-          <div className="relative z-10 mt-4 self-start">
-            <DealCartAction deal={deal} isCompact={false} />
-          </div>
-        )}
-      </div>
-    </article>
-  )
-}
-
-function DealMosaic({ deals }: { deals: ProductCardData[] }) {
-  const shopNames = deals.map((deal) => deal.vendorName)
-  const shopCount = new Set(shopNames).size
-
-  if (deals.length === 0) {
-    return (
-      <section className="mx-auto max-w-7xl px-4 pt-6 md:pt-8">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
-            No deals running right now
-          </h1>
-          <p className="mt-3 text-muted-foreground">
-            New deals are added every week. Browse every product in the
-            meantime.
-          </p>
-          <Link
-            to="/shop"
-            className={cn(buttonVariants(), buttonSizeStyle, "mt-6")}
-          >
-            Browse all products
-          </Link>
-        </div>
-      </section>
-    )
-  }
-
-  const featuredDeal = deals[0]
-  const otherDeals = deals.slice(1, 5)
-
-  return (
-    <section
-      aria-label="This week's deals"
-      className="mx-auto max-w-7xl px-4 pt-6 md:pt-8"
-    >
-      <DealIntro shopCount={shopCount} />
-      <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-8 md:gap-6 lg:grid-cols-4">
-        <DealCell deal={featuredDeal} isFeatured />
-        {otherDeals.map((deal) => (
-          <DealCell key={deal.id} deal={deal} isFeatured={false} />
-        ))}
-      </div>
+      )}
     </section>
   )
 }
@@ -342,8 +301,11 @@ type SectionHeaderProps = {
 
 function SectionHeader({ id, title, linkLabel, linkTo }: SectionHeaderProps) {
   return (
-    <div className="mb-5 flex items-end justify-between gap-4 md:mb-6">
-      <h2 id={id} className="text-2xl font-semibold tracking-tight">
+    <div className="mb-5 flex items-end justify-between gap-4 md:mb-10">
+      <h2
+        id={id}
+        className="text-3xl font-semibold tracking-tight text-balance md:text-4xl"
+      >
         {title}
       </h2>
       <Link to={linkTo} className={sectionLinkStyle}>
@@ -354,87 +316,51 @@ function SectionHeader({ id, title, linkLabel, linkTo }: SectionHeaderProps) {
   )
 }
 
-type ProductSectionProps = {
-  id: string
-  title: string
-  linkLabel: string
-  linkTo: string
-  products: ProductCardData[]
+type CategoryGridProps = {
+  categoryList: ApiCategory[]
+  categoryFallbacks: Record<string, string>
 }
 
-function ProductSection({
-  id,
-  title,
-  linkLabel,
-  linkTo,
-  products,
-}: ProductSectionProps) {
-  if (products.length === 0) {
-    return null
-  }
-
-  return (
-    <section
-      aria-labelledby={id}
-      className="mx-auto max-w-7xl px-4 pt-14 md:pt-20"
-    >
-      <SectionHeader
-        id={id}
-        title={title}
-        linkLabel={linkLabel}
-        linkTo={linkTo}
-      />
-      <div className={cn(productGridStyle, "lg:grid-cols-4")}>
-        {products.map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}
-      </div>
-    </section>
+function CategoryGrid({ categoryList, categoryFallbacks }: CategoryGridProps) {
+  const stockedList = categoryList.filter(
+    (category) => category.product_count > 0
   )
-}
-
-function CategoryGrid({ categories }: { categories: CategorySummary[] }) {
-  if (categories.length === 0) {
+  if (stockedList.length === 0) {
     return null
   }
 
   return (
-    <section
-      aria-labelledby="categories-heading"
-      className="mx-auto max-w-7xl px-4 pt-14 md:pt-20"
-    >
+    <section aria-labelledby="categories-heading" className={sectionStyle}>
       <SectionHeader
         id="categories-heading"
         title="Shop by category"
         linkLabel="All products"
         linkTo="/shop"
       />
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 md:gap-x-6 lg:grid-cols-5">
-        {categories.map((category) => (
+      <ul className="-mx-4 flex snap-x snap-mandatory scroll-px-4 [scrollbar-width:none] gap-4 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))] md:gap-6 md:overflow-visible md:px-0">
+        {stockedList.map((category) => (
           <li
             key={category.slug}
-            className="group relative rounded-md outline-offset-4 outline-ring last:odd:col-span-2 has-[a:focus-visible]:outline-2 sm:last:odd:col-span-1"
+            className="group relative w-64 shrink-0 snap-start rounded-xl outline-offset-4 outline-ring has-[a:focus-visible]:outline-2 md:w-auto"
           >
-            <div className="aspect-4/3 overflow-hidden rounded-md bg-muted">
-              <img
-                src={category.imageUrl}
-                alt=""
-                loading="lazy"
-                className="size-full object-cover transition-transform duration-500 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-105"
+            <div className="isolate aspect-4/5 overflow-hidden rounded-xl bg-muted">
+              <CategoryPhoto
+                imageUrl={category.image ?? null}
+                fallbackUrl={categoryFallbacks[category.slug] ?? null}
               />
             </div>
-            <div className="pt-3">
-              <h3 className="text-base font-medium">
+            <div className="flex items-baseline justify-between gap-3 px-1 pt-4">
+              <h3 className="text-lg font-medium">
                 <Link
                   to={`/category/${category.slug}`}
-                  className="outline-none after:absolute after:inset-0"
+                  className="underline-offset-4 outline-none after:absolute after:inset-0 pointer-fine:group-hover:underline"
                 >
                   {category.name}
                 </Link>
               </h3>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {category.productCount}{" "}
-                {category.productCount === 1 ? "product" : "products"}
+              <p className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {category.product_count}{" "}
+                {category.product_count === 1 ? "product" : "products"}
               </p>
             </div>
           </li>
@@ -444,151 +370,140 @@ function CategoryGrid({ categories }: { categories: CategorySummary[] }) {
   )
 }
 
-function CopyCodeButton({ code }: { code: string }) {
-  const [wasCopied, setWasCopied] = useState(false)
-
-  async function copyCode() {
-    try {
-      await navigator.clipboard.writeText(code)
-      setWasCopied(true)
-    } catch {
-      setWasCopied(false)
-    }
-  }
-
-  return (
-    <Button
-      type="button"
-      variant="secondary"
-      onClick={copyCode}
-      className={buttonSizeStyle}
-    >
-      {wasCopied ? (
-        <CheckIcon aria-hidden="true" />
-      ) : (
-        <CopyIcon aria-hidden="true" />
-      )}
-      {wasCopied ? "Copied" : "Copy code"}
-      <span className="sr-only"> {code}</span>
-    </Button>
-  )
+type ProductSectionProps = {
+  id: string
+  title: string
+  linkTo: string
+  productList: ProductCardData[]
 }
 
-function OfferCard({ offer }: { offer: Coupon }) {
-  let discountText = `${formatPrice(offer.value)} off`
-  if (offer.type === "percent") {
-    discountText = `${offer.value}% off`
-  }
-
-  return (
-    <li className="flex flex-col gap-4 rounded-md border-2 border-dashed border-accent bg-card p-5 text-card-foreground sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <p className="text-2xl font-semibold tracking-tight">{discountText}</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          On orders over {formatPrice(offer.minOrderTotal)}. Ends{" "}
-          {formatDate(offer.expiresOn)}.
-        </p>
-        <p className="mt-3 text-sm">
-          Use code{" "}
-          <code className="rounded-md bg-secondary px-2 py-1 font-mono text-base font-semibold tracking-wider text-secondary-foreground">
-            {offer.code}
-          </code>{" "}
-          at checkout
-        </p>
-      </div>
-      <CopyCodeButton code={offer.code} />
-    </li>
-  )
-}
-
-function OffersSection({ offers }: { offers: Coupon[] }) {
-  if (offers.length === 0) {
+function ProductSection({
+  id,
+  title,
+  linkTo,
+  productList,
+}: ProductSectionProps) {
+  if (productList.length === 0) {
     return null
   }
 
   return (
-    <section
-      aria-labelledby="offers-heading"
-      className="mx-auto max-w-7xl px-4 pt-14 md:pt-20"
-    >
-      <h2
-        id="offers-heading"
-        className="mb-5 text-2xl font-semibold tracking-tight md:mb-6"
-      >
-        Offers
-      </h2>
-      <ul className="grid gap-3 sm:gap-4 lg:grid-cols-2">
-        {offers.map((offer) => (
-          <OfferCard key={offer.code} offer={offer} />
+    <section aria-labelledby={id} className={sectionStyle}>
+      <SectionHeader
+        id={id}
+        title={title}
+        linkLabel="See all"
+        linkTo={linkTo}
+      />
+      <div className={cn(productGridStyle, "md:grid-cols-3 lg:grid-cols-4")}>
+        {productList.map((product) => (
+          <ProductCard key={product.id} product={product} />
         ))}
-      </ul>
+      </div>
     </section>
   )
 }
 
-function ShopCard({ shop }: { shop: ShopSummary }) {
+function CouponRow({ coupon }: { coupon: ApiCoupon }) {
+  const limitText = describeCouponLimit(coupon)
+  const [isCopied, setIsCopied] = useState(false)
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(coupon.code)
+      setIsCopied(true)
+    } catch {
+      toast.add({ title: `Use code ${coupon.code} in your cart` })
+    }
+  }
+
   return (
-    <article className="relative flex items-center gap-3 rounded-lg border bg-card p-3 text-card-foreground outline-offset-4 outline-ring has-[a:focus-visible]:outline-2 sm:flex-col sm:items-stretch">
-      <div className="grid w-32 shrink-0 grid-cols-2 gap-1.5 sm:w-auto">
-        {shop.imageUrls.map((imageUrl) => (
-          <img
-            key={imageUrl}
-            src={imageUrl}
-            alt=""
-            loading="lazy"
-            className="aspect-square w-full rounded-sm bg-muted object-cover"
-          />
-        ))}
+    <li className="flex items-center justify-between gap-4 border-b py-4">
+      <div className="min-w-0">
+        <p className="text-sm font-semibold tracking-wide">{coupon.code}</p>
+        <p className="text-sm text-muted-foreground">{coupon.description}</p>
+        {limitText && (
+          <p className="text-xs text-muted-foreground">{limitText}</p>
+        )}
       </div>
-      <div className="px-1 pb-1">
-        <h3 className="text-base font-medium">
-          <Link
-            to={`/store/${shop.slug}`}
-            className="outline-none after:absolute after:inset-0"
-          >
-            {shop.name}
-          </Link>
-        </h3>
-        <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1 tabular-nums">
-            <StarIcon
-              aria-hidden="true"
-              className="size-4 fill-accent text-accent"
-            />
-            <span className="sr-only">Rated</span>
-            {shop.rating.toFixed(1)}
-          </span>
-          <span className="flex items-center gap-1">
-            <MapPinIcon aria-hidden="true" className="size-4" />
-            {shop.location}
-          </span>
-        </p>
-      </div>
-    </article>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={copyCode}
+        aria-label={
+          isCopied ? `${coupon.code} copied` : `Copy code ${coupon.code}`
+        }
+        className={buttonSizeStyle}
+      >
+        {isCopied ? (
+          <CheckIcon aria-hidden="true" className="text-primary" />
+        ) : (
+          <CopyIcon aria-hidden="true" />
+        )}
+        {isCopied ? "Copied" : "Copy"}
+      </Button>
+    </li>
   )
 }
 
-function ShopList({ shops }: { shops: ShopSummary[] }) {
+function CouponOffers({ couponList }: { couponList: ApiCoupon[] }) {
+  if (couponList.length === 0) {
+    return null
+  }
+
   return (
-    <section
-      aria-labelledby="shops-heading"
-      className="mx-auto max-w-7xl px-4 pt-14 md:pt-20"
-    >
+    <section aria-labelledby="offers-heading" className={sectionStyle}>
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_2fr] lg:gap-16">
+        <div className="lg:sticky lg:top-28">
+          <h2
+            id="offers-heading"
+            className="text-3xl font-semibold tracking-tight text-balance md:text-4xl"
+          >
+            Coupons you can use today
+          </h2>
+          <p className="mt-3 max-w-sm text-muted-foreground">
+            Copy a code and enter it in your cart. One coupon works per order.
+          </p>
+        </div>
+        <ul className="grid border-t md:grid-cols-2 md:gap-x-10">
+          {couponList.map((coupon) => (
+            <CouponRow key={coupon.code} coupon={coupon} />
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
+function ShopList({ sellerList }: { sellerList: ApiSeller[] }) {
+  if (sellerList.length === 0) {
+    return null
+  }
+
+  return (
+    <section aria-labelledby="shops-heading" className={sectionStyle}>
       <SectionHeader
         id="shops-heading"
-        title="Shops on Iqraa Mart"
-        linkLabel="See all shops"
+        title="Meet the shops"
+        linkLabel="All shops"
         linkTo="/shops"
       />
-      {shops.length === 0 ? (
-        <p className="text-muted-foreground">No shops are open yet.</p>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-5">
-          {shops.map((shop) => (
-            <ShopCard key={shop.id} shop={shop} />
-          ))}
-        </div>
-      )}
+      <ul
+        className={cn(
+          "grid gap-4 md:gap-6",
+          sellerList.length > 1 && "sm:grid-cols-2 lg:grid-cols-3"
+        )}
+      >
+        {sellerList.slice(0, shopCount).map((seller) => (
+          <li key={seller.store_slug}>
+            <ShopCard
+              seller={seller}
+              headingLevel="h3"
+              isWide={sellerList.length === 1}
+            />
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }
@@ -597,24 +512,28 @@ function SellPrompt() {
   return (
     <section
       aria-labelledby="sell-heading"
-      className="mx-auto max-w-7xl px-4 pt-14 pb-14 md:pt-20 md:pb-20"
+      className="mx-auto max-w-7xl px-4 py-20 md:px-6 md:py-32"
     >
-      <div className="dark flex flex-col gap-6 rounded-lg border bg-background p-6 text-foreground md:flex-row md:items-center md:justify-between md:p-10">
+      <div className="flex flex-col items-start gap-8 rounded-xl bg-secondary p-8 text-secondary-foreground md:flex-row md:items-end md:justify-between md:p-16">
         <div>
           <h2
             id="sell-heading"
-            className="text-2xl font-semibold tracking-tight"
+            className="max-w-xl text-4xl font-semibold tracking-tight text-balance text-foreground md:text-5xl"
           >
             Have something to sell?
           </h2>
-          <p className="mt-2 max-w-xl text-muted-foreground">
+          <p className="mt-4 max-w-lg text-base md:text-lg">
             Open a shop, list your products and manage your orders from your own
             vendor dashboard.
           </p>
         </div>
         <Link
           to="/sell"
-          className={cn(buttonVariants(), buttonSizeStyle, "self-start")}
+          className={cn(
+            buttonVariants(),
+            buttonSizeStyle,
+            "h-12 shrink-0 px-6"
+          )}
         >
           Open a shop
         </Link>
@@ -624,33 +543,38 @@ function SellPrompt() {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
+  const categoryResult = useQuery(categoryListQuery)
+  const { heroProducts, bestSellers, newArrivals } = loaderData
+  const hasProducts = heroProducts.length > 0
+
   return (
     <>
-      <DealMosaic deals={loaderData.deals} />
-      <CategoryGrid categories={loaderData.categories} />
-      <ProductSection
-        id="featured-heading"
-        title="Featured products"
-        linkLabel="See all"
-        linkTo="/shop"
-        products={loaderData.featured}
+      <Hero productList={heroProducts} />
+      <CategoryGrid
+        categoryList={categoryResult.data ?? []}
+        categoryFallbacks={loaderData.categoryFallbacks}
       />
-      <OffersSection offers={loaderData.offers} />
       <ProductSection
-        id="best-sellers-heading"
+        id="bestsellers-heading"
         title="Best sellers"
-        linkLabel="See all"
         linkTo="/bestsellers"
-        products={loaderData.bestSellers}
+        productList={bestSellers}
       />
       <ProductSection
         id="new-arrivals-heading"
         title="New arrivals"
-        linkLabel="See all"
         linkTo="/new-arrivals"
-        products={loaderData.newArrivals}
+        productList={newArrivals}
       />
-      <ShopList shops={loaderData.shops} />
+      {!hasProducts && (
+        <div className={sectionStyle}>
+          <p className="rounded-xl bg-muted px-6 py-12 text-center text-muted-foreground">
+            We couldn't load any products right now. Please check back soon.
+          </p>
+        </div>
+      )}
+      <CouponOffers couponList={loaderData.couponList} />
+      <ShopList sellerList={loaderData.sellerList} />
       <SellPrompt />
     </>
   )
@@ -663,8 +587,7 @@ export function ErrorBoundary() {
         We couldn't load the homepage
       </h1>
       <p className="mt-2 text-muted-foreground">
-        Please refresh the page. If it keeps happening, browse all products
-        instead.
+        The store may be waking up. Please refresh the page in a moment.
       </p>
       <Link
         to="/shop"

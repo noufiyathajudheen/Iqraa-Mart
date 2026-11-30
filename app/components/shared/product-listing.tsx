@@ -1,4 +1,4 @@
-import { SlidersHorizontalIcon } from "lucide-react"
+import { SlidersHorizontalIcon, XIcon } from "lucide-react"
 import { useState } from "react"
 import {
   Form,
@@ -32,63 +32,105 @@ import {
   SheetTrigger,
 } from "~/components/ui/sheet"
 import {
-  sortOptions,
-  type FilterChoice,
-  type ProductListing,
-} from "~/lib/product-listing"
+  defaultOrdering,
+  defaultPageSize,
+  toFacetChoices,
+  toProductCardData,
+} from "~/lib/api/catalog"
+import type { ApiProductPage } from "~/lib/api/types"
+import { sortOptions, type FilterChoice } from "~/lib/product-listing"
 import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 
-const checkboxRowStyle =
-  "flex min-h-11 cursor-pointer items-center gap-3 text-sm md:min-h-9"
+const choiceRowStyle =
+  "clear-both flex min-h-11 cursor-pointer items-center gap-3 text-sm md:min-h-9"
 
 type ChoiceGroupProps = {
   legend: string
   name: string
   choices: FilterChoice[]
-  selectedValues: string[]
+  selectedValueList: string[]
+  isMultiple: boolean
 }
 
 function ChoiceGroup({
   legend,
   name,
   choices,
-  selectedValues,
+  selectedValueList,
+  isMultiple,
 }: ChoiceGroupProps) {
   if (choices.length === 0) {
     return null
   }
 
+  let shownChoices = choices
+  if (!isMultiple) {
+    shownChoices = [{ value: "", label: "All" }, ...choices]
+  }
+
   return (
     <fieldset>
-      <legend className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+      <legend className="float-left mb-1 w-full text-sm font-semibold text-foreground">
         {legend}
       </legend>
-      {choices.map((choice) => (
-        <label key={choice.value} className={checkboxRowStyle}>
+      {shownChoices.map((choice) => (
+        <label key={choice.value} className={choiceRowStyle}>
           <input
-            type="checkbox"
+            type={isMultiple ? "checkbox" : "radio"}
             name={name}
             value={choice.value}
-            defaultChecked={selectedValues.includes(choice.value)}
+            defaultChecked={
+              choice.value === ""
+                ? selectedValueList.length === 0
+                : selectedValueList.includes(choice.value)
+            }
             className="size-4 accent-primary"
           />
           <span className="flex-1">{choice.label}</span>
-          <span className="text-muted-foreground tabular-nums">
-            {choice.count}
-          </span>
+          {choice.count !== undefined && (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {choice.count}
+            </span>
+          )}
         </label>
       ))}
     </fieldset>
   )
 }
 
-type FilterFieldsProps = {
-  listing: ProductListing
-  showCategoryFilter: boolean
+type ToggleFieldProps = {
+  name: string
+  label: string
 }
 
-function FilterFields({ listing, showCategoryFilter }: FilterFieldsProps) {
+function ToggleField({ name, label }: ToggleFieldProps) {
+  const [searchParams] = useSearchParams()
+
+  return (
+    <label className={choiceRowStyle}>
+      <input
+        type="checkbox"
+        name={name}
+        defaultChecked={searchParams.get(name) === "on"}
+        className="size-4 accent-primary"
+      />
+      {label}
+    </label>
+  )
+}
+
+type FilterFieldsProps = {
+  categoryChoices: FilterChoice[]
+  shopChoices: FilterChoice[]
+  brandChoices: FilterChoice[]
+}
+
+function FilterFields({
+  categoryChoices,
+  shopChoices,
+  brandChoices,
+}: FilterFieldsProps) {
   const [searchParams] = useSearchParams()
 
   return (
@@ -96,33 +138,44 @@ function FilterFields({ listing, showCategoryFilter }: FilterFieldsProps) {
       {searchParams.has("q") && (
         <input type="hidden" name="q" value={searchParams.get("q") ?? ""} />
       )}
-      {searchParams.has("in") && (
-        <input type="hidden" name="in" value={searchParams.get("in") ?? ""} />
-      )}
       <input
         type="hidden"
         name="sort"
-        value={searchParams.get("sort") ?? "featured"}
+        value={searchParams.get("sort") ?? defaultOrdering}
       />
-      {showCategoryFilter && (
-        <ChoiceGroup
-          legend="Category"
-          name="category"
-          choices={listing.categoryChoices}
-          selectedValues={searchParams.getAll("category")}
-        />
-      )}
+      <ChoiceGroup
+        legend="Category"
+        name="category"
+        choices={categoryChoices}
+        selectedValueList={searchParams.getAll("category")}
+        isMultiple
+      />
       <ChoiceGroup
         legend="Shop"
-        name="shop"
-        choices={listing.shopChoices}
-        selectedValues={searchParams.getAll("shop")}
+        name="seller"
+        choices={shopChoices}
+        selectedValueList={searchParams.getAll("seller")}
+        isMultiple
+      />
+      <ChoiceGroup
+        legend="Brand"
+        name="brand"
+        choices={brandChoices}
+        selectedValueList={searchParams.getAll("brand")}
+        isMultiple={false}
       />
       <fieldset>
-        <legend className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+        <legend className="float-left mb-1 w-full text-sm font-semibold text-foreground">
+          Show only
+        </legend>
+        <ToggleField name="onSale" label="On sale" />
+        <ToggleField name="inStock" label="In stock" />
+      </fieldset>
+      <fieldset>
+        <legend className="float-left mb-2 w-full text-sm font-semibold text-foreground">
           Price
         </legend>
-        <div className="flex items-center gap-2">
+        <div className="clear-both flex items-center gap-2">
           <label className="flex-1">
             <span className="sr-only">Minimum price</span>
             <Input
@@ -152,29 +205,6 @@ function FilterFields({ listing, showCategoryFilter }: FilterFieldsProps) {
           </label>
         </div>
       </fieldset>
-      <fieldset>
-        <legend className="mb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          Availability
-        </legend>
-        <label className={checkboxRowStyle}>
-          <input
-            type="checkbox"
-            name="onSale"
-            defaultChecked={searchParams.get("onSale") === "on"}
-            className="size-4 accent-primary"
-          />
-          On sale
-        </label>
-        <label className={checkboxRowStyle}>
-          <input
-            type="checkbox"
-            name="inStock"
-            defaultChecked={searchParams.get("inStock") === "on"}
-            className="size-4 accent-primary"
-          />
-          In stock
-        </label>
-      </fieldset>
     </div>
   )
 }
@@ -182,13 +212,9 @@ function FilterFields({ listing, showCategoryFilter }: FilterFieldsProps) {
 function getClearFiltersUrl(pathname: string, searchParams: URLSearchParams) {
   const params = new URLSearchParams()
   const searchText = searchParams.get("q")
-  const searchScope = searchParams.get("in")
   const sort = searchParams.get("sort")
   if (searchText) {
     params.set("q", searchText)
-  }
-  if (searchScope) {
-    params.set("in", searchScope)
   }
   if (sort) {
     params.set("sort", sort)
@@ -197,14 +223,18 @@ function getClearFiltersUrl(pathname: string, searchParams: URLSearchParams) {
   return query ? `${pathname}?${query}` : pathname
 }
 
-function DesktopFilters({ listing, showCategoryFilter }: FilterFieldsProps) {
+function DesktopFilters({
+  categoryChoices,
+  shopChoices,
+  brandChoices,
+}: FilterFieldsProps) {
   const [searchParams] = useSearchParams()
   const location = useLocation()
   const submit = useSubmit()
 
   function handleChange(event: React.FormEvent<HTMLFormElement>) {
     const target = event.target as HTMLInputElement
-    if (target.type === "checkbox") {
+    if (target.type === "radio" || target.type === "checkbox") {
       submit(event.currentTarget, { preventScrollReset: true })
     }
   }
@@ -216,9 +246,13 @@ function DesktopFilters({ listing, showCategoryFilter }: FilterFieldsProps) {
       preventScrollReset
       onChange={handleChange}
       aria-label="Product filters"
-      className="hidden lg:block"
+      className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100svh-7rem)] lg:[scrollbar-width:none] lg:overflow-y-auto lg:pr-2 lg:pb-4"
     >
-      <FilterFields listing={listing} showCategoryFilter={showCategoryFilter} />
+      <FilterFields
+        categoryChoices={categoryChoices}
+        shopChoices={shopChoices}
+        brandChoices={brandChoices}
+      />
       <div className="flex items-center gap-4 border-t pt-5">
         <Button type="submit" variant="outline" className={buttonSizeStyle}>
           Apply price
@@ -234,7 +268,11 @@ function DesktopFilters({ listing, showCategoryFilter }: FilterFieldsProps) {
   )
 }
 
-function MobileFilters({ listing, showCategoryFilter }: FilterFieldsProps) {
+function MobileFilters({
+  categoryChoices,
+  shopChoices,
+  brandChoices,
+}: FilterFieldsProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [searchParams] = useSearchParams()
   const location = useLocation()
@@ -268,8 +306,9 @@ function MobileFilters({ listing, showCategoryFilter }: FilterFieldsProps) {
         >
           <div className="flex-1 px-4 py-4">
             <FilterFields
-              listing={listing}
-              showCategoryFilter={showCategoryFilter}
+              categoryChoices={categoryChoices}
+              shopChoices={shopChoices}
+              brandChoices={brandChoices}
             />
           </div>
           <div className="flex gap-3 border-t p-4">
@@ -294,9 +333,79 @@ function MobileFilters({ listing, showCategoryFilter }: FilterFieldsProps) {
   )
 }
 
+type ActiveFiltersProps = {
+  choiceList: FilterChoice[]
+}
+
+function ActiveFilters({ choiceList }: ActiveFiltersProps) {
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+
+  const activeList: { name: string; value: string; label: string }[] = []
+  for (const name of ["category", "seller", "brand"]) {
+    for (const value of searchParams.getAll(name)) {
+      const choice = choiceList.find((item) => item.value === value)
+      if (choice) {
+        activeList.push({ name, value, label: choice.label })
+      }
+    }
+  }
+  if (searchParams.get("onSale") === "on") {
+    activeList.push({ name: "onSale", value: "on", label: "On sale" })
+  }
+  if (searchParams.get("inStock") === "on") {
+    activeList.push({ name: "inStock", value: "on", label: "In stock" })
+  }
+  const minPrice = searchParams.get("minPrice")
+  if (minPrice) {
+    activeList.push({
+      name: "minPrice",
+      value: minPrice,
+      label: `From ₹${minPrice}`,
+    })
+  }
+  const maxPrice = searchParams.get("maxPrice")
+  if (maxPrice) {
+    activeList.push({
+      name: "maxPrice",
+      value: maxPrice,
+      label: `Up to ₹${maxPrice}`,
+    })
+  }
+
+  if (activeList.length === 0) {
+    return null
+  }
+
+  function getUrlWithout(name: string, value: string) {
+    const params = new URLSearchParams(searchParams)
+    params.delete(name, value)
+    params.delete("page")
+    return `${location.pathname}?${params.toString()}`
+  }
+
+  return (
+    <ul aria-label="Active filters" className="mb-5 flex flex-wrap gap-2">
+      {activeList.map((filter) => (
+        <li key={`${filter.name}-${filter.value}`}>
+          <Link
+            to={getUrlWithout(filter.name, filter.value)}
+            preventScrollReset
+            aria-label={`Remove filter ${filter.label}`}
+            className="inline-flex h-11 items-center gap-2 rounded-full bg-muted px-4 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:h-9 pointer-fine:hover:underline"
+          >
+            {filter.label}
+            <XIcon aria-hidden="true" className="size-3.5" />
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function SortSelect() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const sort = searchParams.get("sort") ?? "featured"
+  const sort = searchParams.get("sort") ?? defaultOrdering
 
   function changeSort(value: string | null) {
     if (!value) {
@@ -312,7 +421,7 @@ function SortSelect() {
     <Select value={sort} onValueChange={changeSort} items={sortOptions}>
       <SelectTrigger
         aria-label="Sort products"
-        className="h-11 w-48 text-sm data-[size=default]:h-11"
+        className="h-11 w-48 rounded-full px-5 text-sm data-[size=default]:h-11"
       >
         <SelectValue />
       </SelectTrigger>
@@ -366,7 +475,7 @@ export function ListingPagination({ page, pageCount }: ListingPaginationProps) {
 
   const linkStyle = cn(
     buttonVariants({ variant: "ghost" }),
-    "h-11 min-w-11 px-3 text-sm"
+    "h-11 min-w-11 rounded-(--control-radius) px-3 text-sm"
   )
 
   return (
@@ -413,13 +522,19 @@ export function ListingPagination({ page, pageCount }: ListingPaginationProps) {
 }
 
 type ProductListingViewProps = {
-  listing: ProductListing
-  showCategoryFilter: boolean
+  productPage: ApiProductPage
+  page: number
+  brandChoices: FilterChoice[]
+  hideCategoryFilter?: boolean
+  hideShopFilter?: boolean
 }
 
 export function ProductListingView({
-  listing,
-  showCategoryFilter,
+  productPage,
+  page,
+  brandChoices,
+  hideCategoryFilter = false,
+  hideShopFilter = false,
 }: ProductListingViewProps) {
   const [searchParams] = useSearchParams()
   const location = useLocation()
@@ -428,14 +543,26 @@ export function ProductListingView({
     navigation.state === "loading" &&
     navigation.location.pathname === location.pathname
 
-  const productWord = listing.totalCount === 1 ? "product" : "products"
+  const productList = productPage.results.map(toProductCardData)
+  const productWord = productPage.count === 1 ? "product" : "products"
+  const pageCount = Math.max(1, Math.ceil(productPage.count / defaultPageSize))
+
+  let categoryChoices: FilterChoice[] = []
+  if (!hideCategoryFilter) {
+    categoryChoices = toFacetChoices(productPage.facets?.categories)
+  }
+  let shopChoices: FilterChoice[] = []
+  if (!hideShopFilter) {
+    shopChoices = toFacetChoices(productPage.facets?.sellers)
+  }
 
   return (
-    <div className="lg:grid lg:grid-cols-[15rem_1fr] lg:gap-10">
+    <div className="lg:grid lg:grid-cols-[13rem_1fr] lg:gap-16">
       <aside>
         <DesktopFilters
-          listing={listing}
-          showCategoryFilter={showCategoryFilter}
+          categoryChoices={categoryChoices}
+          shopChoices={shopChoices}
+          brandChoices={brandChoices}
         />
       </aside>
 
@@ -445,19 +572,24 @@ export function ProductListingView({
             role="status"
             className="text-sm text-muted-foreground tabular-nums"
           >
-            {listing.totalCount} {productWord}
+            {productPage.count} {productWord}
           </p>
           <div className="flex items-center gap-2">
             <MobileFilters
-              listing={listing}
-              showCategoryFilter={showCategoryFilter}
+              categoryChoices={categoryChoices}
+              shopChoices={shopChoices}
+              brandChoices={brandChoices}
             />
             <SortSelect />
           </div>
         </div>
 
-        {listing.products.length === 0 ? (
-          <div className="border border-dashed px-6 py-12 text-center">
+        <ActiveFilters
+          choiceList={[...categoryChoices, ...shopChoices, ...brandChoices]}
+        />
+
+        {productList.length === 0 ? (
+          <div className="rounded-xl bg-muted px-6 py-12 text-center">
             <h2 className="text-lg font-medium">
               No products match these filters
             </h2>
@@ -480,13 +612,13 @@ export function ProductListingView({
               isUpdating && "opacity-60"
             )}
           >
-            {listing.products.map((product) => (
+            {productList.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
         )}
 
-        <ListingPagination page={listing.page} pageCount={listing.pageCount} />
+        <ListingPagination page={page} pageCount={pageCount} />
       </section>
     </div>
   )

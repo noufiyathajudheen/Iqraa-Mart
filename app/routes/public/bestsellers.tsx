@@ -1,80 +1,50 @@
+import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigation } from "react-router"
 
 import { CategoryFilter } from "~/components/shared/category-filter"
+import { PageHeader } from "~/components/shared/page-header"
+import { PageLoadError } from "~/components/shared/page-states"
 import { ProductCard } from "~/components/shared/product-card"
 import { buttonVariants } from "~/components/ui/button"
-import { categoryList } from "~/lib/mock-data/categories"
-import { getApprovedProducts, toProductCardData } from "~/lib/products.server"
+import {
+  categoryListQuery,
+  getProducts,
+  productListQuery,
+  readProductFilters,
+  toProductCardData,
+} from "~/lib/api/catalog"
 import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/bestsellers"
-import { PageHeader } from "~/components/shared/page-header"
 
 const bestsellerCount = 12
 
-const soldCountFormat = new Intl.NumberFormat("en-IN")
-
-function getCategoriesWithSales() {
-  const soldProducts = getApprovedProducts().filter(
-    (product) => product.soldCount > 0
-  )
-  return categoryList.filter((category) =>
-    soldProducts.some((product) => product.categorySlug === category.slug)
-  )
+export async function loader({ request }: Route.LoaderArgs) {
+  const searchParams = new URL(request.url).searchParams
+  const filters = readProductFilters(searchParams)
+  filters.ordering = "-sold_count"
+  filters.page = 1
+  filters.pageSize = bestsellerCount
+  const productPage = await getProducts(filters)
+  return { filters, productPage }
 }
 
-export function loader({ request }: Route.LoaderArgs) {
-  const url = new URL(request.url)
-  const categorySlug = url.searchParams.get("category")
-  const selectedCategory =
-    categoryList.find((category) => category.slug === categorySlug) ?? null
-
-  const topProducts = getApprovedProducts()
-    .filter((product) => {
-      if (product.soldCount === 0) {
-        return false
-      }
-      if (selectedCategory && product.categorySlug !== selectedCategory.slug) {
-        return false
-      }
-      return true
-    })
-    .sort((first, second) => second.soldCount - first.soldCount)
-    .slice(0, bestsellerCount)
-
-  const bestsellers = topProducts.map((product, index) => ({
-    rank: index + 1,
-    soldCount: product.soldCount,
-    product: toProductCardData(product),
-  }))
-
-  return {
-    bestsellers,
-    categories: getCategoriesWithSales(),
-    selectedCategory,
-  }
-}
-
-export function meta({ loaderData }: Route.MetaArgs) {
-  let title = "Bestsellers | Iqraa Mart"
-  if (loaderData && loaderData.selectedCategory) {
-    title = `Bestsellers in ${loaderData.selectedCategory.name} | Iqraa Mart`
-  }
+export function meta() {
   return [
-    { title },
+    { title: "Bestsellers | Iqraa Mart" },
     {
       name: "description",
-      content: "The products shoppers buy most, from every shop on Iqraa Mart",
+      content: "The products shoppers buy most on Iqraa Mart.",
     },
   ]
 }
 
 function EmptyBestsellers() {
   return (
-    <div className="border border-dashed px-6 py-12 text-center">
+    <div className="rounded-xl bg-muted px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No bestsellers yet</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Once shoppers start buying, the most popular products will show here.
+        Once shoppers start buying, the most popular products will show up here.
       </p>
       <Link
         to="/shop"
@@ -87,39 +57,45 @@ function EmptyBestsellers() {
 }
 
 export default function Bestsellers({ loaderData }: Route.ComponentProps) {
-  const { bestsellers, categories, selectedCategory } = loaderData
+  const { filters } = loaderData
   const navigation = useNavigation()
   const isLoading =
     navigation.state === "loading" &&
     navigation.location.pathname === "/bestsellers"
 
-  let description = "The products shoppers buy most, ranked by units sold."
-  if (selectedCategory) {
-    description = `The ${selectedCategory.name.toLowerCase()} products shoppers buy most, ranked by units sold.`
-  }
-
-  let allProductsUrl = "/shop?sort=best-selling"
-  if (selectedCategory) {
-    allProductsUrl = `/category/${selectedCategory.slug}?sort=best-selling`
-  }
+  const productResult = useQuery({
+    ...productListQuery(filters),
+    initialData: loaderData.productPage,
+  })
+  const categoryResult = useQuery(categoryListQuery)
+  const categoryList = (categoryResult.data ?? []).filter(
+    (category) => category.product_count > 0
+  )
+  const productList = productResult.data.results.filter(
+    (product) => product.sold_count > 0
+  )
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <PageHeader title="Bestsellers" description={description} />
+    <div className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-16">
+      <PageHeader
+        isLarge
+        title="Bestsellers"
+        description="Ranked by how many units shoppers have bought."
+      />
 
-      {categories.length > 0 && (
+      {categoryList.length > 0 && (
         <div className="mt-6">
           <CategoryFilter
             label="Bestseller categories"
             pagePath="/bestsellers"
-            categories={categories}
-            selectedSlug={selectedCategory ? selectedCategory.slug : null}
+            categories={categoryList}
+            selectedSlug={filters.categoryList[0] ?? null}
           />
         </div>
       )}
 
-      <div className="mt-6 md:mt-8">
-        {bestsellers.length === 0 ? (
+      <div className="mt-8 md:mt-12">
+        {productList.length === 0 ? (
           <EmptyBestsellers />
         ) : (
           <ol
@@ -130,37 +106,27 @@ export default function Bestsellers({ loaderData }: Route.ComponentProps) {
               isLoading && "opacity-60"
             )}
           >
-            {bestsellers.map((item) => (
-              <li key={item.product.id} className="flex flex-col">
-                <p className="flex items-baseline justify-between gap-2 pb-2 text-xs tabular-nums">
-                  <span className="text-base font-semibold">#{item.rank}</span>
-                  <span className="text-muted-foreground">
-                    {soldCountFormat.format(item.soldCount)} sold
-                  </span>
-                </p>
+            {productList.map((product, index) => (
+              <li key={product.id} className="flex flex-col">
                 <ProductCard
-                  product={item.product}
-                  className="flex-1 border-0"
+                  product={toProductCardData(product)}
+                  rank={index + 1}
+                  className="flex-1"
                 />
+                {product.sold_count > 0 && (
+                  <p className="mt-1 text-xs text-muted-foreground tabular-nums">
+                    {product.sold_count} sold
+                  </p>
+                )}
               </li>
             ))}
           </ol>
         )}
       </div>
-
-      {bestsellers.length > 0 && (
-        <div className="mt-10 text-center">
-          <Link
-            to={allProductsUrl}
-            className={cn(
-              buttonVariants({ variant: "outline" }),
-              buttonSizeStyle
-            )}
-          >
-            See all products by best selling
-          </Link>
-        </div>
-      )}
     </div>
   )
+}
+
+export function ErrorBoundary() {
+  return <PageLoadError title="We couldn't load the bestsellers" />
 }

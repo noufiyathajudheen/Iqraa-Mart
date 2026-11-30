@@ -1,109 +1,125 @@
-import { ShoppingBagIcon, StarIcon } from "lucide-react"
+import { ImageIcon } from "lucide-react"
 import { Link } from "react-router"
 
-import { AddToCartButton } from "~/components/shared/add-to-cart-button"
-import { Price } from "~/components/shared/price"
+import { Rating } from "~/components/shared/rating"
 import { WishlistButton } from "~/components/shared/wishlist-button"
-import { buttonVariants } from "~/components/ui/button"
 import type { ProductCardData } from "~/lib/product-listing"
-import { buttonSizeStyle } from "~/lib/styles"
-import { cn } from "~/lib/utils"
+import { productPhotoStyle } from "~/lib/styles"
+import { cn, formatPrice, getSavingPercent } from "~/lib/utils"
 
 type ProductCardProps = {
   product: ProductCardData
   headingLevel?: "h2" | "h3"
+  rank?: number
   className?: string
+}
+
+function ProductPrice({ product }: { product: ProductCardData }) {
+  const hasRange = product.maxPrice > product.price
+  const isOnSale = product.compareAtPrice > product.price
+
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-2 text-sm font-medium tabular-nums md:text-base">
+      <span>
+        <span className="sr-only">Price </span>
+        {hasRange && (
+          <span className="text-sm font-normal text-muted-foreground">
+            From{" "}
+          </span>
+        )}
+        {formatPrice(product.price)}
+      </span>
+      {isOnSale && (
+        <s className="text-sm font-normal text-muted-foreground">
+          <span className="sr-only">Was </span>
+          {formatPrice(product.compareAtPrice)}
+        </s>
+      )}
+    </p>
+  )
 }
 
 export function ProductCard({
   product,
   headingLevel = "h3",
+  rank,
   className,
 }: ProductCardProps) {
   const Heading = headingLevel
-  const productUrl = `/product/${product.slug}`
+  const savingPercent = getSavingPercent(product.price, product.compareAtPrice)
 
   return (
     <article
       className={cn(
-        "group relative flex flex-col rounded-md outline-offset-4 outline-ring has-[a.product-link:focus-visible]:outline-2",
+        "group relative flex flex-col rounded-xl outline-offset-4 outline-ring has-[a.product-link:focus-visible]:outline-2",
         className
       )}
     >
-      <div className="relative aspect-square overflow-hidden rounded-md bg-muted">
-        <img
-          src={product.imageUrl}
-          alt=""
-          loading="lazy"
-          className="size-full object-cover transition-transform duration-700 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-[1.03]"
-        />
-        {product.percentOff > 0 && (
-          <span className="absolute top-2 left-2 rounded-sm bg-accent px-1.5 py-0.5 text-xs font-semibold text-accent-foreground tabular-nums">
-            {product.percentOff}% off
+      <div className="relative isolate aspect-square overflow-hidden rounded-xl bg-muted">
+        {product.imageUrl ? (
+          <img
+            src={product.imageUrl}
+            alt=""
+            loading="lazy"
+            className={cn(
+              productPhotoStyle,
+              "transition-transform duration-700 ease-out motion-reduce:transition-none pointer-fine:group-hover:scale-[1.04]",
+              !product.hasStock && "opacity-50"
+            )}
+          />
+        ) : (
+          <div className="flex size-full items-center justify-center text-muted-foreground">
+            <ImageIcon aria-hidden="true" className="size-8" />
+          </div>
+        )}
+        {product.hasStock && savingPercent > 0 && (
+          <span className="absolute top-3 left-3 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-accent-foreground tabular-nums">
+            {savingPercent}% off
+          </span>
+        )}
+        {!product.hasStock && (
+          <span className="absolute top-3 left-3 rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-card-foreground">
+            Out of stock
           </span>
         )}
         <WishlistButton
           productId={product.id}
           productName={product.name}
-          className="absolute top-1 right-1 z-10"
+          className="absolute top-1.5 right-1.5 z-10"
         />
+        {rank !== undefined && (
+          <span className="absolute bottom-3 left-3 flex h-9 min-w-9 items-center justify-center rounded-full bg-card px-2 text-lg font-semibold text-card-foreground tabular-nums">
+            <span className="sr-only">Rank </span>
+            {rank}
+          </span>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col pt-3">
-        <Heading className="line-clamp-2 text-sm font-medium sm:text-base">
+      <div className="flex flex-1 flex-col px-1 pt-4">
+        <Heading className="line-clamp-2 text-sm leading-snug font-medium md:text-base">
           <Link
-            to={productUrl}
-            className="product-link outline-none after:absolute after:inset-0"
+            to={`/product/${product.slug}`}
+            className="product-link underline-offset-4 outline-none after:absolute after:inset-0 pointer-fine:group-hover:underline"
           >
             {product.name}
           </Link>
         </Heading>
-        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground tabular-nums">
-          <span className="sr-only">Sold by </span>
-          <span className="truncate">{product.vendorName}</span>
-          <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <StarIcon
-              aria-hidden="true"
-              className="size-3.5 fill-accent text-accent"
-            />
-            <span className="sr-only">Rated</span>
-            {product.rating.toFixed(1)}
-            <span className="sr-only">out of 5,</span>
-            <span>({product.reviewCount})</span>
-            <span className="sr-only">reviews</span>
-          </span>
-        </p>
-        <div className="mt-2 mb-3">
-          <Price
-            price={product.price}
-            oldPrice={product.oldPrice}
-            size="medium"
+        {product.vendorName && (
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            <span className="sr-only">Sold by </span>
+            {product.vendorName}
+          </p>
+        )}
+        <div className="mt-1.5">
+          <ProductPrice product={product} />
+        </div>
+        {product.reviewCount > 0 && (
+          <Rating
+            rating={product.rating}
+            reviewCount={product.reviewCount}
+            className="mt-1"
           />
-        </div>
-        <div className="mt-auto">
-          {product.hasOptions ? (
-            <Link
-              to={productUrl}
-              tabIndex={-1}
-              aria-hidden="true"
-              className={cn(
-                buttonVariants(),
-                buttonSizeStyle,
-                "relative z-10 w-full"
-              )}
-            >
-              <ShoppingBagIcon aria-hidden="true" />
-              Add to cart
-            </Link>
-          ) : (
-            <AddToCartButton
-              productId={product.id}
-              productName={product.name}
-              isInStock={product.stock > 0}
-            />
-          )}
-        </div>
+        )}
       </div>
     </article>
   )

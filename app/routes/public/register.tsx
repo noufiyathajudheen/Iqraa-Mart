@@ -1,14 +1,15 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowRightIcon,
   CircleAlertIcon,
   EyeIcon,
   EyeOffIcon,
-  HeartIcon,
   PackageIcon,
+  ReceiptTextIcon,
   ShoppingBagIcon,
 } from "lucide-react"
 import { useState } from "react"
-import { data, Form, Link, redirect, useNavigation } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
@@ -20,35 +21,24 @@ import {
   FieldLabel,
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
-import { customerList } from "~/lib/mock-data/customers"
-import { platformUserList } from "~/lib/mock-data/users"
-import { commitShopperSession, getShopperSession } from "~/lib/session.server"
+import { toast } from "~/components/ui/toast"
+import { register, type RegisterInput } from "~/lib/api/auth"
+import { getErrorMessage, getFieldErrors } from "~/lib/api/client"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
-import type { Route } from "./+types/register"
+import { signedIn, toAuthUser } from "~/store/auth-slice"
+import { useAppDispatch } from "~/store/store"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const minPasswordLength = 8
 
-type RegisterValues = {
-  name: string
-  email: string
-  phone: string
-}
-
 type FieldErrors = Record<string, string>
-
-const emptyValues: RegisterValues = {
-  name: "",
-  email: "",
-  phone: "",
-}
 
 const benefitList = [
   {
     icon: ShoppingBagIcon,
     title: "Check out faster",
-    description: "Your details and saved addresses fill in for you.",
+    description: "Your saved addresses fill in for you.",
   },
   {
     icon: PackageIcon,
@@ -56,9 +46,9 @@ const benefitList = [
     description: "Orders from every shop sit together in one list.",
   },
   {
-    icon: HeartIcon,
-    title: "Keep a wishlist",
-    description: "Save products now and come back to them later.",
+    icon: ReceiptTextIcon,
+    title: "Download invoices",
+    description: "Get a tax invoice for every order you place.",
   },
 ]
 
@@ -77,98 +67,40 @@ function readText(formData: FormData, name: string) {
   return String(formData.get(name) ?? "").trim()
 }
 
-function getPhoneError(phone: string) {
-  const phoneDigits = phone.replace(/\D/g, "")
-  if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-    return "Enter a phone number with 7 to 15 digits."
-  }
-  if (/[^\d\s()+-]/.test(phone)) {
-    return "Use only digits, spaces, brackets, + and -."
-  }
-  return null
-}
-
-function isEmailTaken(email: string) {
-  const isCustomerEmail = customerList.some(
-    (customer) => customer.email === email
-  )
-  const isUserEmail = platformUserList.some((user) => user.email === email)
-  return isCustomerEmail || isUserEmail
-}
-
-function getRegisterErrors(
-  values: RegisterValues,
-  password: string,
-  hasAgreed: boolean
-) {
+function getRegisterErrors(input: RegisterInput, agreedToTerms: boolean) {
   const fieldErrors: FieldErrors = {}
-
-  if (values.name.length < 2 || values.name.length > 60) {
-    fieldErrors.name = "Enter your full name, from 2 to 60 characters."
+  if (input.full_name === "") {
+    fieldErrors.full_name = "Enter your full name."
   }
-
-  if (!emailPattern.test(values.email)) {
-    fieldErrors.email = "Enter a valid email, like name@example.com."
-  } else if (isEmailTaken(values.email)) {
-    fieldErrors.email = "This email already has an account. Try signing in."
+  if (!emailPattern.test(input.email)) {
+    fieldErrors.email = "Enter a valid email address."
   }
-
-  const phoneError = getPhoneError(values.phone)
-  if (phoneError) {
-    fieldErrors.phone = phoneError
+  if (input.phone_number.replace(/\D/g, "").length < 10) {
+    fieldErrors.phone_number = "Enter a phone number with at least 10 digits."
   }
-
-  if (password.length < minPasswordLength) {
+  if (input.password.length < minPasswordLength) {
     fieldErrors.password = `Use at least ${minPasswordLength} characters.`
   }
-
-  if (!hasAgreed) {
+  if (input.password_confirm !== input.password) {
+    fieldErrors.password_confirm = "The passwords don't match."
+  }
+  if (!agreedToTerms) {
     fieldErrors.agreeToTerms = "Please agree to the terms to continue."
   }
-
   return fieldErrors
 }
 
-export async function action({ request }: Route.ActionArgs) {
-  const formData = await request.formData()
-  const values: RegisterValues = {
-    name: readText(formData, "name"),
-    email: readText(formData, "email").toLowerCase(),
-    phone: readText(formData, "phone"),
+function getSafeRedirect(searchParams: URLSearchParams) {
+  const redirectTo = searchParams.get("redirectTo") ?? "/"
+  if (!redirectTo.startsWith("/") || redirectTo.startsWith("//")) {
+    return "/"
   }
-  const password = String(formData.get("password") ?? "")
-  const hasAgreed = formData.get("agreeToTerms") === "on"
-
-  const fieldErrors = getRegisterErrors(values, password, hasAgreed)
-  if (Object.keys(fieldErrors).length > 0) {
-    return data({ values, fieldErrors }, { status: 400 })
-  }
-
-  platformUserList.push({
-    id: crypto.randomUUID(),
-    name: values.name,
-    email: values.email,
-    phone: values.phone,
-    role: "customer",
-    status: "active",
-    vendorId: null,
-    joinedOn: new Date().toISOString().slice(0, 10),
-  })
-
-  const session = await getShopperSession(request)
-  session.set("demoRole", "customer")
-  session.set("profileDetails", values)
-  session.set("savedAddresses", [])
-
-  return redirect("/account?saved=registered", {
-    headers: { "Set-Cookie": await commitShopperSession(session) },
-  })
+  return redirectTo
 }
 
 type TextFieldProps = {
   name: string
   label: string
-  defaultValue: string
   error?: string
   type?: string
   inputMode?: "text" | "email" | "tel"
@@ -178,7 +110,6 @@ type TextFieldProps = {
 function TextField({
   name,
   label,
-  defaultValue,
   error,
   type = "text",
   inputMode = "text",
@@ -197,12 +128,11 @@ function TextField({
         name={name}
         type={type}
         inputMode={inputMode}
-        defaultValue={defaultValue}
         autoComplete={autoComplete}
         required
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="h-11 px-3 text-base md:text-sm"
+        className="h-12 bg-card px-4 text-base md:text-sm"
       />
       <FieldError id={errorId} className="text-sm">
         {error}
@@ -211,26 +141,41 @@ function TextField({
   )
 }
 
-function PasswordField({ error }: { error?: string }) {
+type PasswordFieldProps = {
+  name: string
+  label: string
+  hint?: string
+  error?: string
+}
+
+function PasswordField({ name, label, hint, error }: PasswordFieldProps) {
   const [isVisible, setIsVisible] = useState(false)
-  const errorId = "register-password-error"
-  const hintId = "register-password-hint"
+  const inputId = `register-${name}`
+  const errorId = `${inputId}-error`
+  const hintId = `${inputId}-hint`
+
+  let describedBy: string | undefined
+  if (error) {
+    describedBy = errorId
+  } else if (hint) {
+    describedBy = hintId
+  }
 
   return (
     <Field data-invalid={error ? true : undefined}>
-      <FieldLabel htmlFor="register-password" className="text-sm">
-        Password
+      <FieldLabel htmlFor={inputId} className="text-sm">
+        {label}
       </FieldLabel>
       <div className="relative">
         <Input
-          id="register-password"
-          name="password"
+          id={inputId}
+          name={name}
           type={isVisible ? "text" : "password"}
           autoComplete="new-password"
           required
           aria-invalid={error ? true : undefined}
-          aria-describedby={error ? errorId : hintId}
-          className="h-11 pr-12 pl-3 text-base md:text-sm"
+          aria-describedby={describedBy}
+          className="h-12 bg-card pr-12 pl-4 text-base md:text-sm"
         />
         <button
           type="button"
@@ -245,9 +190,9 @@ function PasswordField({ error }: { error?: string }) {
           )}
         </button>
       </div>
-      {!error && (
+      {!error && hint && (
         <FieldDescription id={hintId} className="text-sm">
-          At least {minPasswordLength} characters.
+          {hint}
         </FieldDescription>
       )}
       <FieldError id={errorId} className="text-sm">
@@ -286,22 +231,61 @@ function TermsCheckbox({ error }: { error?: string }) {
   )
 }
 
-function RegisterForm({
-  values,
-  fieldErrors,
-}: {
-  values: RegisterValues
-  fieldErrors: FieldErrors
-}) {
-  const navigation = useNavigation()
-  const isCreating = navigation.state === "submitting"
-  const hasErrors = Object.keys(fieldErrors).length > 0
+function RegisterForm() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const dispatch = useAppDispatch()
+  const queryClient = useQueryClient()
+  const [formErrors, setFormErrors] = useState<FieldErrors>({})
+
+  const registerMutation = useMutation({
+    mutationFn: register,
+    onSuccess(response) {
+      dispatch(signedIn(toAuthUser(response.user)))
+      queryClient.invalidateQueries({ queryKey: ["cart"] })
+      queryClient.invalidateQueries({ queryKey: ["wishlist"] })
+      toast.add({ title: "Welcome to Iqraa Mart", type: "success" })
+      navigate(getSafeRedirect(searchParams))
+    },
+  })
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const input: RegisterInput = {
+      full_name: readText(formData, "full_name"),
+      email: readText(formData, "email").toLowerCase(),
+      phone_number: readText(formData, "phone_number"),
+      password: String(formData.get("password") ?? ""),
+      password_confirm: String(formData.get("password_confirm") ?? ""),
+    }
+    const agreedToTerms = formData.get("agreeToTerms") !== null
+
+    const fieldErrors = getRegisterErrors(input, agreedToTerms)
+    setFormErrors(fieldErrors)
+    if (Object.keys(fieldErrors).length > 0) {
+      return
+    }
+    registerMutation.mutate(input)
+  }
+
+  const fieldErrors = {
+    ...getFieldErrors(registerMutation.error),
+    ...formErrors,
+  }
+  const hasErrors =
+    Object.keys(fieldErrors).length > 0 || registerMutation.isError
+
+  let alertMessage = "Please fix the highlighted fields and try again."
+  if (registerMutation.isError && Object.keys(fieldErrors).length === 0) {
+    alertMessage = getErrorMessage(registerMutation.error)
+  }
 
   return (
-    <Form
-      method="post"
+    <form
+      onSubmit={handleSubmit}
       noValidate
-      className="rounded-lg border bg-card p-5 text-card-foreground md:p-8"
+      className="rounded-xl bg-muted p-6 md:p-10"
     >
       {hasErrors && (
         <p
@@ -309,46 +293,55 @@ function RegisterForm({
           className="mb-6 flex items-center gap-2 rounded-md bg-destructive/10 px-4 py-3 text-sm text-destructive"
         >
           <CircleAlertIcon aria-hidden="true" className="size-4 shrink-0" />
-          Please fix the highlighted fields and try again.
+          {alertMessage}
         </p>
       )}
 
       <FieldGroup className="gap-5">
         <TextField
-          name="name"
+          name="full_name"
           label="Full name"
-          defaultValue={values.name}
-          error={fieldErrors.name}
+          error={fieldErrors.full_name}
           autoComplete="name"
         />
+        <TextField
+          name="email"
+          label="Email"
+          type="email"
+          inputMode="email"
+          error={fieldErrors.email}
+          autoComplete="email"
+        />
+        <TextField
+          name="phone_number"
+          label="Phone number"
+          type="tel"
+          inputMode="tel"
+          error={fieldErrors.phone_number}
+          autoComplete="tel"
+        />
         <div className="grid gap-5 sm:grid-cols-2">
-          <TextField
-            name="email"
-            label="Email"
-            type="email"
-            inputMode="email"
-            defaultValue={values.email}
-            error={fieldErrors.email}
-            autoComplete="email"
+          <PasswordField
+            name="password"
+            label="Password"
+            hint={`At least ${minPasswordLength} characters.`}
+            error={fieldErrors.password}
           />
-          <TextField
-            name="phone"
-            label="Phone"
-            type="tel"
-            inputMode="tel"
-            defaultValue={values.phone}
-            error={fieldErrors.phone}
-            autoComplete="tel"
+          <PasswordField
+            name="password_confirm"
+            label="Confirm password"
+            error={fieldErrors.password_confirm}
           />
         </div>
-        <PasswordField error={fieldErrors.password} />
         <TermsCheckbox error={fieldErrors.agreeToTerms} />
         <Button
           type="submit"
-          disabled={isCreating}
-          className={cn(buttonSizeStyle, "w-full")}
+          disabled={registerMutation.isPending}
+          className={cn(buttonSizeStyle, "h-12 w-full")}
         >
-          {isCreating ? "Creating account..." : "Create account"}
+          {registerMutation.isPending
+            ? "Creating account..."
+            : "Create account"}
         </Button>
       </FieldGroup>
 
@@ -361,7 +354,7 @@ function RegisterForm({
           Sign in
         </Link>
       </p>
-    </Form>
+    </form>
   )
 }
 
@@ -369,11 +362,11 @@ function AccountBenefits() {
   return (
     <aside
       aria-labelledby="benefits-heading"
-      className="flex flex-col rounded-lg bg-secondary p-5 text-secondary-foreground md:p-8"
+      className="flex flex-col rounded-xl bg-secondary p-6 text-secondary-foreground md:p-8"
     >
       <h2
         id="benefits-heading"
-        className="text-xs font-semibold tracking-wide uppercase"
+        className="text-lg font-semibold text-foreground"
       >
         With an account
       </h2>
@@ -407,25 +400,18 @@ function AccountBenefits() {
   )
 }
 
-export default function Register({ actionData }: Route.ComponentProps) {
-  let values = emptyValues
-  let fieldErrors: FieldErrors = {}
-  if (actionData) {
-    values = actionData.values
-    fieldErrors = actionData.fieldErrors
-  }
-
+export default function Register() {
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8 md:py-14">
-      <h1 className="text-2xl font-semibold tracking-tight text-balance md:text-3xl">
+    <div className="mx-auto w-full max-w-5xl px-4 py-10 md:py-20">
+      <h1 className="text-4xl font-semibold tracking-tight text-balance md:text-5xl">
         Create your account
       </h1>
-      <p className="mt-1.5 text-base text-muted-foreground">
+      <p className="mt-3 text-base text-muted-foreground md:text-lg">
         It's free and takes under a minute.
       </p>
 
       <div className="mt-6 grid gap-4 md:mt-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-6">
-        <RegisterForm values={values} fieldErrors={fieldErrors} />
+        <RegisterForm />
         <AccountBenefits />
       </div>
     </div>

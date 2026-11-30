@@ -1,59 +1,37 @@
+import { useQuery } from "@tanstack/react-query"
 import { Link, useNavigation } from "react-router"
 
 import { CategoryFilter } from "~/components/shared/category-filter"
+import { PageHeader } from "~/components/shared/page-header"
+import { PageLoadError } from "~/components/shared/page-states"
 import { ProductCard } from "~/components/shared/product-card"
 import { buttonVariants } from "~/components/ui/button"
-import { categoryList } from "~/lib/mock-data/categories"
-import { getApprovedProducts, toProductCardData } from "~/lib/products.server"
+import {
+  categoryListQuery,
+  getProducts,
+  productListQuery,
+  readProductFilters,
+  toProductCardData,
+} from "~/lib/api/catalog"
 import { buttonSizeStyle, productGridStyle } from "~/lib/styles"
 import { cn, formatDate } from "~/lib/utils"
 import type { Route } from "./+types/new-arrivals"
-import { PageHeader } from "~/components/shared/page-header"
 
 const newArrivalCount = 12
 
-function getCategoriesWithProducts() {
-  const approvedProducts = getApprovedProducts()
-  return categoryList.filter((category) =>
-    approvedProducts.some((product) => product.categorySlug === category.slug)
-  )
+export async function loader({ request }: Route.LoaderArgs) {
+  const searchParams = new URL(request.url).searchParams
+  const filters = readProductFilters(searchParams)
+  filters.ordering = "-created_at"
+  filters.page = 1
+  filters.pageSize = newArrivalCount
+  const productPage = await getProducts(filters)
+  return { filters, productPage }
 }
 
-export function loader({ request }: Route.LoaderArgs) {
-  const url = new URL(request.url)
-  const categorySlug = url.searchParams.get("category")
-  const selectedCategory =
-    categoryList.find((category) => category.slug === categorySlug) ?? null
-
-  const newestProducts = getApprovedProducts()
-    .filter((product) => {
-      if (selectedCategory && product.categorySlug !== selectedCategory.slug) {
-        return false
-      }
-      return true
-    })
-    .sort((first, second) => second.addedOn.localeCompare(first.addedOn))
-    .slice(0, newArrivalCount)
-
-  const newArrivals = newestProducts.map((product) => ({
-    addedOn: product.addedOn,
-    product: toProductCardData(product),
-  }))
-
-  return {
-    newArrivals,
-    categories: getCategoriesWithProducts(),
-    selectedCategory,
-  }
-}
-
-export function meta({ loaderData }: Route.MetaArgs) {
-  let title = "New arrivals | Iqraa Mart"
-  if (loaderData && loaderData.selectedCategory) {
-    title = `New arrivals in ${loaderData.selectedCategory.name} | Iqraa Mart`
-  }
+export function meta() {
   return [
-    { title },
+    { title: "New arrivals | Iqraa Mart" },
     {
       name: "description",
       content: "The latest products added by shops on Iqraa Mart.",
@@ -63,7 +41,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 function EmptyNewArrivals() {
   return (
-    <div className="border border-dashed px-6 py-12 text-center">
+    <div className="rounded-xl bg-muted px-6 py-12 text-center">
       <h2 className="text-lg font-medium">No new arrivals yet</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         When shops add new products, they will show up here first.
@@ -79,39 +57,48 @@ function EmptyNewArrivals() {
 }
 
 export default function NewArrivals({ loaderData }: Route.ComponentProps) {
-  const { newArrivals, categories, selectedCategory } = loaderData
+  const { filters } = loaderData
   const navigation = useNavigation()
   const isLoading =
     navigation.state === "loading" &&
     navigation.location.pathname === "/new-arrivals"
 
-  let description = "The latest products from our shops, newest first."
-  if (selectedCategory) {
-    description = `The latest ${selectedCategory.name.toLowerCase()} products from our shops, newest first.`
-  }
+  const productResult = useQuery({
+    ...productListQuery(filters),
+    initialData: loaderData.productPage,
+  })
+  const categoryResult = useQuery(categoryListQuery)
+  const categoryList = (categoryResult.data ?? []).filter(
+    (category) => category.product_count > 0
+  )
+  const productList = productResult.data.results
 
-  let allProductsUrl = "/shop?sort=newest"
-  if (selectedCategory) {
-    allProductsUrl = `/category/${selectedCategory.slug}?sort=newest`
+  let allProductsUrl = "/shop?sort=-created_at"
+  if (filters.categoryList.length > 0) {
+    allProductsUrl = `/category/${filters.categoryList[0]}?sort=-created_at`
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
-      <PageHeader title="New arrivals" description={description} />
+    <div className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-16">
+      <PageHeader
+        isLarge
+        title="New arrivals"
+        description="The latest products from our shops, newest first."
+      />
 
-      {categories.length > 0 && (
+      {categoryList.length > 0 && (
         <div className="mt-6">
           <CategoryFilter
             label="New arrival categories"
             pagePath="/new-arrivals"
-            categories={categories}
-            selectedSlug={selectedCategory ? selectedCategory.slug : null}
+            categories={categoryList}
+            selectedSlug={filters.categoryList[0] ?? null}
           />
         </div>
       )}
 
-      <div className="mt-6 md:mt-8">
-        {newArrivals.length === 0 ? (
+      <div className="mt-8 md:mt-12">
+        {productList.length === 0 ? (
           <EmptyNewArrivals />
         ) : (
           <ul
@@ -122,17 +109,19 @@ export default function NewArrivals({ loaderData }: Route.ComponentProps) {
               isLoading && "opacity-60"
             )}
           >
-            {newArrivals.map((item) => (
-              <li key={item.product.id} className="flex flex-col">
-                <p className="pb-2 text-xs text-muted-foreground">
-                  Added{" "}
-                  <time dateTime={item.addedOn}>
-                    {formatDate(item.addedOn)}
-                  </time>
-                </p>
+            {productList.map((product) => (
+              <li key={product.id} className="flex flex-col">
+                {product.created_at && (
+                  <p className="order-last mt-1 text-xs text-muted-foreground">
+                    Added{" "}
+                    <time dateTime={product.created_at}>
+                      {formatDate(product.created_at)}
+                    </time>
+                  </p>
+                )}
                 <ProductCard
-                  product={item.product}
-                  className="flex-1 border-0"
+                  product={toProductCardData(product)}
+                  className="flex-1"
                 />
               </li>
             ))}
@@ -140,7 +129,7 @@ export default function NewArrivals({ loaderData }: Route.ComponentProps) {
         )}
       </div>
 
-      {newArrivals.length > 0 && (
+      {productResult.data.next !== null && (
         <div className="mt-10 text-center">
           <Link
             to={allProductsUrl}
@@ -155,4 +144,8 @@ export default function NewArrivals({ loaderData }: Route.ComponentProps) {
       )}
     </div>
   )
+}
+
+export function ErrorBoundary() {
+  return <PageLoadError title="We couldn't load the new arrivals" />
 }

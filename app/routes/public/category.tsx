@@ -1,5 +1,7 @@
+import { useQuery } from "@tanstack/react-query"
 import { data, isRouteErrorResponse, Link } from "react-router"
 
+import { PageHeader } from "~/components/shared/page-header"
 import { ProductListingView } from "~/components/shared/product-listing"
 import {
   Breadcrumb,
@@ -10,25 +12,45 @@ import {
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb"
 import { buttonVariants } from "~/components/ui/button"
-import { categoryList } from "~/lib/mock-data/categories"
-import { getProductListing } from "~/lib/products.server"
+import {
+  brandListQuery,
+  getBrands,
+  getCategory,
+  getProducts,
+  productListQuery,
+  readProductFilters,
+  toBrandChoices,
+} from "~/lib/api/catalog"
+import { isNotFoundError } from "~/lib/api/client"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/category"
-import { PageHeader } from "~/components/shared/page-header"
 
-export function loader({ request, params }: Route.LoaderArgs) {
-  const category = categoryList.find((item) => item.slug === params.slug)
-  if (!category) {
-    throw data("Category not found", { status: 404 })
+export async function loader({ request, params }: Route.LoaderArgs) {
+  let category
+  try {
+    category = await getCategory(params.slug)
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      throw data("Category not found", { status: 404 })
+    }
+    throw error
   }
 
-  const url = new URL(request.url)
-  const listing = getProductListing(url.searchParams, {
-    categorySlug: category.slug,
-  })
+  const filters = readProductFilters(new URL(request.url).searchParams)
+  filters.categoryList = [category.slug]
 
-  return { category, listing }
+  const [productPage, brandList] = await Promise.all([
+    getProducts(filters),
+    getBrands(),
+  ])
+
+  return {
+    category: { name: category.name, description: category.description },
+    filters,
+    productPage,
+    brandList,
+  }
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -39,10 +61,18 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 export default function Category({ loaderData }: Route.ComponentProps) {
-  const { category, listing } = loaderData
+  const { category, filters } = loaderData
+  const productResult = useQuery({
+    ...productListQuery(filters),
+    initialData: loaderData.productPage,
+  })
+  const brandResult = useQuery({
+    ...brandListQuery,
+    initialData: loaderData.brandList,
+  })
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
+    <div className="mx-auto max-w-7xl px-4 py-10 md:px-6 md:py-16">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -61,12 +91,18 @@ export default function Category({ loaderData }: Route.ComponentProps) {
         </BreadcrumbList>
       </Breadcrumb>
       <PageHeader
+        isLarge
         title={category.name}
-        description={category.description}
+        description={category.description || undefined}
         className="mt-4"
       />
-      <div className="mt-6 md:mt-8">
-        <ProductListingView listing={listing} showCategoryFilter={false} />
+      <div className="mt-8 md:mt-12">
+        <ProductListingView
+          productPage={productResult.data}
+          page={filters.page}
+          hideCategoryFilter
+          brandChoices={toBrandChoices(brandResult.data)}
+        />
       </div>
     </div>
   )
@@ -82,24 +118,15 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       </h1>
       <p className="mt-2 text-muted-foreground">
         {isNotFound
-          ? "This category doesn't exist. Pick one of ours instead."
+          ? "This category doesn't exist. Browse all products instead."
           : "Please refresh the page or try again later."}
       </p>
-      <ul className="mt-6 flex flex-wrap gap-2">
-        {categoryList.map((category) => (
-          <li key={category.slug}>
-            <Link
-              to={`/category/${category.slug}`}
-              className={cn(
-                buttonVariants({ variant: "outline" }),
-                buttonSizeStyle
-              )}
-            >
-              {category.name}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <Link
+        to="/shop"
+        className={cn(buttonVariants(), buttonSizeStyle, "mt-6")}
+      >
+        Browse all products
+      </Link>
     </div>
   )
 }

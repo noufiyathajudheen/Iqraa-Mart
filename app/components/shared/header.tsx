@@ -1,14 +1,14 @@
 import {
   HeartIcon,
   MenuIcon,
-  SearchIcon,
   ShoppingBagIcon,
   UserIcon,
   XIcon,
 } from "lucide-react"
-import { Form, Link, NavLink, useSubmit } from "react-router"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { Link, NavLink, useNavigate, useSubmit } from "react-router"
 
-import { Button, buttonVariants } from "~/components/ui/button"
+import { buttonVariants } from "~/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -20,12 +20,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "~/components/ui/dropdown-menu"
-import { Input } from "~/components/ui/input"
-import { categoryList } from "~/lib/mock-data/categories"
+import { toast } from "~/components/ui/toast"
+import { logout } from "~/lib/api/auth"
+import { cartQuery } from "~/lib/api/cart"
+import type { ApiCategory } from "~/lib/api/types"
 import type { UserRole } from "~/lib/types"
 import { cn } from "~/lib/utils"
+import { signedOut } from "~/store/auth-slice"
+import { checkoutReset } from "~/store/checkout-slice"
+import { useAppDispatch, useAppSelector } from "~/store/store"
 import { Logo } from "~/components/shared/logo"
+import { SearchPanel } from "~/components/shared/search-panel"
 import { ThemeToggle } from "~/components/shared/theme-toggle"
+import { useWishlist } from "~/components/shared/wishlist-button"
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -35,13 +42,6 @@ import {
   NavigationMenuTrigger,
 } from "~/components/ui/navigation-menu"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "~/components/ui/select"
-import {
   Sheet,
   SheetClose,
   SheetContent,
@@ -50,34 +50,48 @@ import {
   SheetTrigger,
 } from "~/components/ui/sheet"
 
-export const categories = [
-  ...categoryList.map((category) => ({
+type CategoryLink = {
+  label: string
+  description: string
+  to: string
+}
+
+export function toCategoryLinks(categoryList: ApiCategory[]) {
+  const stockedList = categoryList.filter(
+    (category) => category.product_count > 0
+  )
+  const categoryLinks: CategoryLink[] = stockedList.map((category) => ({
     label: category.name,
-    description: category.description,
+    description:
+      category.product_count === 1
+        ? "1 product"
+        : `${category.product_count} products`,
     to: `/category/${category.slug}`,
-  })),
-  {
+  }))
+  categoryLinks.push({
     label: "All products",
     description: "Browse every product",
     to: "/shop",
-  },
-]
+  })
+  return categoryLinks
+}
 
 const navLinks = [
-  { label: "Deals", to: "/deals", isDeal: true },
-  { label: "Products", to: "/shop", isDeal: false },
-  { label: "Shops", to: "/shops", isDeal: false },
-  { label: "New arrivals", to: "/new-arrivals", isDeal: false },
-  { label: "Bestsellers", to: "/bestsellers", isDeal: false },
+  { label: "Products", to: "/shop" },
+  { label: "New arrivals", to: "/new-arrivals" },
+  { label: "Deals", to: "/deals" },
+  { label: "Bestsellers", to: "/bestsellers" },
+  { label: "Shops", to: "/shops" },
 ]
 
-const searchOptions = [
-  { label: "All", value: "all" },
-  ...categoryList.map((category) => ({
-    label: category.name,
-    value: category.slug,
-  })),
-  { label: "Shops", value: "shops" },
+const customerQueryKeys = [
+  ["cart"],
+  ["profile"],
+  ["addresses"],
+  ["orders"],
+  ["order"],
+  ["checkout-summary"],
+  ["wishlist"],
 ]
 
 const demoViewOptions = [
@@ -93,41 +107,22 @@ const roleLinkByRole = {
 }
 
 const actionStyle =
-  "relative inline-flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-md text-sm text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-secondary-foreground/10 aria-expanded:bg-secondary-foreground/10 md:px-2.5 pointer-fine:hover:bg-secondary-foreground/10"
+  "relative inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:bg-muted aria-expanded:bg-muted pointer-fine:hover:bg-muted"
 
-const navTextStyle =
-  "relative flex h-11 shrink-0 cursor-pointer items-center gap-1.5 text-sm whitespace-nowrap text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-
-const navUnderlineStyle =
-  "after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:origin-left after:scale-x-0 after:bg-primary after:transition-transform after:duration-300 after:ease-out aria-expanded:after:scale-x-100 aria-[current=page]:font-medium aria-[current=page]:text-primary aria-[current=page]:after:scale-x-100 motion-reduce:after:transition-none pointer-fine:hover:after:scale-x-100"
-
-const navLinkStyle = cn(navTextStyle, navUnderlineStyle)
-
-const navMenuEntryStyle = cn(
-  navLinkStyle,
-  "w-auto rounded-none p-0 font-normal hover:bg-transparent focus:bg-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset data-popup-open:bg-transparent data-popup-open:hover:bg-transparent data-open:bg-transparent data-open:hover:bg-transparent data-open:focus:bg-transparent"
-)
+const navLinkStyle =
+  "flex h-11 w-auto items-center gap-1 rounded-full bg-transparent px-3.5 text-sm font-medium whitespace-nowrap text-foreground/75 transition-colors hover:bg-transparent focus:bg-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:text-primary data-open:bg-transparent data-open:hover:bg-transparent data-popup-open:bg-transparent data-popup-open:hover:bg-transparent pointer-fine:hover:text-foreground"
 
 const menuItemStyle =
   "min-h-11 text-sm focus-visible:inset-ring-2 focus-visible:inset-ring-ring focus:bg-muted focus:text-foreground"
 
 const mobileRowStyle =
-  "flex h-14 shrink-0 items-center gap-2 border-b text-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:text-muted-foreground aria-[current=page]:font-medium"
+  "flex h-14 shrink-0 items-center gap-2 text-2xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:text-muted-foreground aria-[current=page]:font-medium"
 
-export function AccentDot({ className }: { className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn("size-1.5 rounded-full bg-accent", className)}
-    />
-  )
-}
-
-function MobileMenu() {
+function MobileMenu({ categoryList }: { categoryList: ApiCategory[] }) {
   return (
     <Sheet>
       <SheetTrigger
-        className={cn(actionStyle, "md:hidden")}
+        className={cn(actionStyle, "-ml-3 lg:hidden")}
         aria-label="Open menu"
       >
         <MenuIcon className="size-5" />
@@ -148,7 +143,7 @@ function MobileMenu() {
         </SheetHeader>
         <nav
           aria-label="Mobile"
-          className="flex flex-1 flex-col overflow-y-auto px-4 pb-6"
+          className="flex flex-1 flex-col overflow-y-auto px-5 pt-4 pb-6"
         >
           {navLinks.map((link) => (
             <SheetClose
@@ -158,11 +153,10 @@ function MobileMenu() {
               className={mobileRowStyle}
             >
               {link.label}
-              {link.isDeal && <AccentDot />}
             </SheetClose>
           ))}
-          <p className="mt-8 mb-1 text-xs text-muted-foreground">Categories</p>
-          {categories.map((category) => (
+          <p className="mt-8 mb-2 text-sm text-muted-foreground">Categories</p>
+          {toCategoryLinks(categoryList).map((category) => (
             <SheetClose
               key={category.to}
               nativeButton={false}
@@ -173,13 +167,14 @@ function MobileMenu() {
             </SheetClose>
           ))}
         </nav>
-        <div className="shrink-0 border-t p-4">
+        <div className="flex shrink-0 items-center gap-3 border-t p-4">
+          <ThemeToggle className="rounded-full sm:hidden" />
           <SheetClose
             nativeButton={false}
             render={<Link to="/sell" />}
             className={cn(
               buttonVariants({ variant: "secondary", size: "lg" }),
-              "h-11 w-full text-sm"
+              "h-12 min-w-0 flex-1 rounded-full text-sm"
             )}
           >
             Sell on Iqraa Mart
@@ -190,61 +185,31 @@ function MobileMenu() {
   )
 }
 
-function SearchBar() {
-  return (
-    <Form
-      action="/search"
-      role="search"
-      className="order-last flex h-11 w-full min-w-0 items-center rounded-md border border-secondary-foreground/15 bg-card pr-1 transition-[border-color,box-shadow] duration-150 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/20 md:order-none md:w-auto md:max-w-2xl md:flex-1"
-    >
-      <Select name="in" defaultValue="all" items={searchOptions}>
-        <SelectTrigger
-          aria-label="Search in"
-          className="ml-1 hidden shrink-0 gap-1 rounded-sm border-0 bg-transparent px-2.5 font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring data-[size=default]:h-9 lg:flex"
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent alignItemWithTrigger={false} align="start">
-          {searchOptions.map((option) => (
-            <SelectItem
-              key={option.value}
-              value={option.value}
-              className={menuItemStyle}
-            >
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <span aria-hidden="true" className="hidden h-5 w-px bg-border lg:block" />
-      <Input
-        type="search"
-        name="q"
-        placeholder="Search products and shops"
-        aria-label="Search products and shops"
-        className="h-full flex-1 rounded-none border-0 bg-transparent px-3 text-base placeholder:text-sm focus-visible:ring-0 md:text-sm"
-      />
-      <Button
-        type="submit"
-        aria-label="Search"
-        className="size-9 shrink-0 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card"
-      >
-        <SearchIcon className="size-4.5" />
-      </Button>
-    </Form>
-  )
-}
-
-type AccountMenuProps = {
-  demoRole: UserRole
-  userName: string
-}
-
-function AccountMenu({ demoRole, userName }: AccountMenuProps) {
+function AccountMenu({ demoRole }: { demoRole: UserRole }) {
   const submit = useSubmit()
+  const navigate = useNavigate()
+  const dispatch = useAppDispatch()
+  const queryClient = useQueryClient()
+  const user = useAppSelector((state) => state.auth.user)
   const roleLink = roleLinkByRole[demoRole]
-  const firstName = userName.split(" ")[0]
-  const greeting = firstName ? `Hi, ${firstName}` : "Sign in"
+
+  let greeting = "Sign in"
+  if (user) {
+    greeting = `Hi, ${user.fullName.split(" ")[0]}`
+  }
+
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+    onSettled() {
+      dispatch(signedOut())
+      dispatch(checkoutReset())
+      for (const queryKey of customerQueryKeys) {
+        queryClient.removeQueries({ queryKey })
+      }
+      toast.add({ title: "You are signed out", type: "success" })
+      navigate("/")
+    },
+  })
 
   function switchDemoView(role: string) {
     submit({ role }, { method: "post", action: "/demo-role" })
@@ -256,27 +221,35 @@ function AccountMenu({ demoRole, userName }: AccountMenuProps) {
         className={actionStyle}
         aria-label={`${greeting}, account`}
       >
-        <UserIcon className="size-5 md:hidden" />
-        <span className="hidden flex-col items-start leading-tight md:flex">
-          <span className="text-xs text-secondary-foreground">{greeting}</span>
-          <span className="font-medium">Account</span>
-        </span>
+        <UserIcon className="size-5" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
+      <DropdownMenuContent align="end" className="w-60">
         <DropdownMenuGroup>
-          <DropdownMenuItem
-            className={menuItemStyle}
-            render={<Link to="/login" />}
-          >
-            Sign in
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className={menuItemStyle}
-            render={<Link to="/register" />}
-          >
-            Create account
-          </DropdownMenuItem>
-          {demoRole === "customer" && (
+          {user && (
+            <DropdownMenuLabel className="pt-2 pb-2">
+              <span className="block truncate text-sm font-semibold text-foreground">
+                {greeting}
+              </span>
+              <span className="block truncate text-xs">{user.email}</span>
+            </DropdownMenuLabel>
+          )}
+          {!user && (
+            <>
+              <DropdownMenuItem
+                className={menuItemStyle}
+                render={<Link to="/login" />}
+              >
+                Sign in
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                className={menuItemStyle}
+                render={<Link to="/register" />}
+              >
+                Create account
+              </DropdownMenuItem>
+            </>
+          )}
+          {user && (
             <>
               <DropdownMenuItem
                 className={menuItemStyle}
@@ -298,6 +271,15 @@ function AccountMenu({ demoRole, userName }: AccountMenuProps) {
           >
             Wishlist
           </DropdownMenuItem>
+          {user && (
+            <DropdownMenuItem
+              className={menuItemStyle}
+              disabled={logoutMutation.isPending}
+              onClick={() => logoutMutation.mutate()}
+            >
+              {logoutMutation.isPending ? "Signing out..." : "Sign out"}
+            </DropdownMenuItem>
+          )}
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
@@ -310,7 +292,9 @@ function AccountMenu({ demoRole, userName }: AccountMenuProps) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuLabel className="text-xs">View as</DropdownMenuLabel>
+          <DropdownMenuLabel className="text-xs">
+            Demo dashboards
+          </DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={demoRole}
             onValueChange={switchDemoView}
@@ -333,16 +317,18 @@ function AccountMenu({ demoRole, userName }: AccountMenuProps) {
 }
 
 const countBadgeStyle =
-  "absolute -top-2 -right-2.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums"
+  "absolute -top-2 -right-2 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-foreground tabular-nums"
 
-function WishlistLink({ wishlistCount }: { wishlistCount: number }) {
+function WishlistLink() {
+  const { itemList } = useWishlist()
+  const wishlistCount = itemList.length
   const itemWord = wishlistCount === 1 ? "item" : "items"
 
   return (
     <Link
       to="/wishlist"
       aria-label={`Wishlist, ${wishlistCount} saved ${itemWord}`}
-      className={cn(actionStyle, "hidden md:inline-flex")}
+      className={cn(actionStyle, "hidden sm:inline-flex")}
     >
       <span className="relative">
         <HeartIcon className="size-5" />
@@ -354,47 +340,50 @@ function WishlistLink({ wishlistCount }: { wishlistCount: number }) {
   )
 }
 
-type CartLinkProps = {
-  cartCount: number
-  cartTotal: string
-}
+function CartLink() {
+  const user = useAppSelector((state) => state.auth.user)
+  const cartResult = useQuery({ ...cartQuery, enabled: user !== null })
 
-function CartLink({ cartCount, cartTotal }: CartLinkProps) {
+  let cartCount = 0
+  if (user && cartResult.data) {
+    cartCount = cartResult.data.total_items
+  }
   const itemWord = cartCount === 1 ? "item" : "items"
   const hasItems = cartCount > 0
 
   return (
     <Link
       to="/cart"
-      aria-label={`Cart, ${cartCount} ${itemWord}, total ${cartTotal}`}
+      aria-label={`Cart, ${cartCount} ${itemWord}`}
       className={actionStyle}
     >
       <span className="relative">
         <ShoppingBagIcon className="size-5" />
         {hasItems && <span className={countBadgeStyle}>{cartCount}</span>}
       </span>
-      <span className="hidden font-medium lg:inline">Cart</span>
     </Link>
   )
 }
 
-function CategoryMenu() {
+function CategoryMenu({ categoryList }: { categoryList: ApiCategory[] }) {
   return (
-    <NavigationMenuItem className="hidden md:block">
-      <NavigationMenuTrigger className={cn(navMenuEntryStyle, "font-medium")}>
-        Categories
+    <NavigationMenuItem>
+      <NavigationMenuTrigger className={navLinkStyle}>
+        Shop
       </NavigationMenuTrigger>
       <NavigationMenuContent>
-        <ul className="grid w-xl grid-cols-2 gap-1">
-          {categories.map((category) => (
+        <ul className="grid w-lg grid-cols-2 gap-1 p-2">
+          {toCategoryLinks(categoryList).map((category) => (
             <li key={category.to}>
               <NavigationMenuLink
                 closeOnClick
                 render={<Link to={category.to} />}
-                className="flex-col items-start gap-0.5 rounded-md p-3 text-sm hover:bg-muted focus:bg-muted focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
+                className="flex-col items-start gap-0.5 rounded-lg p-4 hover:bg-muted focus:bg-muted focus-visible:inset-ring-2 focus-visible:inset-ring-ring"
               >
-                <span className="font-medium">{category.label}</span>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-base font-semibold tracking-tight">
+                  {category.label}
+                </span>
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {category.description}
                 </span>
               </NavigationMenuLink>
@@ -406,73 +395,54 @@ function CategoryMenu() {
   )
 }
 
-function MainNav() {
+function MainNav({ categoryList }: { categoryList: ApiCategory[] }) {
+  const linkList = navLinks.filter((link) => link.to !== "/shop")
+
   return (
-    <div className="bg-secondary text-foreground">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-6 md:px-4">
-        <NavigationMenu
-          aria-label="Main"
-          className="max-w-none min-w-0 justify-start"
-        >
-          <NavigationMenuList className="h-11 [scrollbar-width:none] justify-start gap-6 overflow-x-auto px-4 md:gap-8 md:px-0">
-            <CategoryMenu />
-            {navLinks.map((link) => (
-              <NavigationMenuItem key={link.to}>
-                <NavigationMenuLink
-                  render={<NavLink to={link.to} />}
-                  className={navMenuEntryStyle}
-                >
-                  {link.label}
-                  {link.isDeal && <AccentDot />}
-                </NavigationMenuLink>
-              </NavigationMenuItem>
-            ))}
-          </NavigationMenuList>
-        </NavigationMenu>
-        <NavLink to="/sell" className={cn(navLinkStyle, "hidden lg:flex")}>
-          Sell on Iqraa Mart
-        </NavLink>
-      </div>
-    </div>
+    <NavigationMenu
+      aria-label="Main"
+      className="hidden max-w-none justify-start lg:flex"
+    >
+      <NavigationMenuList className="justify-start gap-0">
+        <CategoryMenu categoryList={categoryList} />
+        {linkList.map((link) => (
+          <NavigationMenuItem key={link.to}>
+            <NavigationMenuLink
+              render={<NavLink to={link.to} />}
+              className={navLinkStyle}
+            >
+              {link.label}
+            </NavigationMenuLink>
+          </NavigationMenuItem>
+        ))}
+      </NavigationMenuList>
+    </NavigationMenu>
   )
 }
 
 type HeaderProps = {
-  cartCount?: number
-  cartTotal?: string
-  wishlistCount?: number
-  demoRole?: UserRole
-  userName?: string
+  categoryList: ApiCategory[]
+  demoRole: UserRole
 }
 
-export function Header({
-  cartCount = 0,
-  cartTotal = "₹0",
-  wishlistCount = 0,
-  demoRole = "customer",
-  userName = "",
-}: HeaderProps) {
+export function Header({ categoryList, demoRole }: HeaderProps) {
   return (
-    <>
-      <header className="sticky top-0 z-40 border-b border-secondary-foreground/10 bg-secondary text-foreground">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-1 px-4 pt-1 pb-3 md:h-16 md:flex-nowrap md:gap-x-6 md:py-0">
-          <div className="-ml-2.5 flex flex-1 items-center gap-1 md:ml-0 md:flex-none">
-            <MobileMenu />
-            <Logo className="py-2" />
-          </div>
-
-          <SearchBar />
-
-          <div className="-mr-2.5 flex items-center gap-0.5 md:ml-auto">
-            <AccountMenu demoRole={demoRole} userName={userName} />
-            <WishlistLink wishlistCount={wishlistCount} />
-            <ThemeToggle />
-            <CartLink cartCount={cartCount} cartTotal={cartTotal} />
-          </div>
+    <header className="sticky top-0 z-40 border-b bg-background text-foreground">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 md:px-6 lg:h-18">
+        <div className="flex min-w-0 items-center gap-1 lg:gap-8">
+          <MobileMenu categoryList={categoryList} />
+          <Logo className="py-2 lg:text-2xl" />
+          <MainNav categoryList={categoryList} />
         </div>
-      </header>
 
-      <MainNav />
-    </>
+        <div className="-mr-3 flex shrink-0 items-center gap-0.5">
+          <SearchPanel categoryList={categoryList} />
+          <ThemeToggle className="hidden rounded-full sm:inline-flex" />
+          <AccountMenu demoRole={demoRole} />
+          <WishlistLink />
+          <CartLink />
+        </div>
+      </div>
+    </header>
   )
 }

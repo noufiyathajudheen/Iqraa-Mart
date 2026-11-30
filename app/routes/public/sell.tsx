@@ -1,13 +1,7 @@
-import {
-  ArrowRightIcon,
-  CircleAlertIcon,
-  CircleCheckIcon,
-  LayoutDashboardIcon,
-  PercentIcon,
-  StoreIcon,
-} from "lucide-react"
+import { ArrowRightIcon, CircleAlertIcon, CircleCheckIcon } from "lucide-react"
 import { data, Form, Link, redirect, useNavigation } from "react-router"
 
+import { SummaryRow } from "~/components/shared/summary"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Checkbox } from "~/components/ui/checkbox"
 import {
@@ -19,19 +13,19 @@ import {
 } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
 import { Textarea } from "~/components/ui/textarea"
+import { getProducts, getSellers, readProductFilters } from "~/lib/api/catalog"
 import { commissionSettings } from "~/lib/mock-data/commission-settings"
 import { platformSettings } from "~/lib/mock-data/platform-settings"
 import { platformUserList } from "~/lib/mock-data/users"
 import { vendorList } from "~/lib/mock-data/vendors"
 import { makeSlug } from "~/lib/product-form"
-import { getApprovedProducts } from "~/lib/products.server"
 import { getDemoUser, getShopperSession } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn } from "~/lib/utils"
 import type { Route } from "./+types/sell"
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const cardStyle = "rounded-lg border bg-card p-5 text-card-foreground md:p-6"
+const cardStyle = "rounded-xl bg-muted p-6 md:p-10"
 
 type ApplicationValues = {
   shopName: string
@@ -53,17 +47,37 @@ const emptyValues: ApplicationValues = {
   phone: "",
 }
 
+async function loadSellers() {
+  try {
+    return await getSellers()
+  } catch {
+    return []
+  }
+}
+
+async function loadProductCount() {
+  try {
+    const filters = readProductFilters(new URLSearchParams())
+    const productPage = await getProducts(filters)
+    return productPage.count
+  } catch {
+    return 0
+  }
+}
+
 export async function loader({ request }: Route.LoaderArgs) {
   const session = await getShopperSession(request)
   const demoUser = getDemoUser(session)
   const url = new URL(request.url)
 
-  const activeShops = vendorList.filter((vendor) => vendor.status === "active")
+  const [sellerList, productCount] = await Promise.all([
+    loadSellers(),
+    loadProductCount(),
+  ])
 
   return {
-    commissionRate: commissionSettings.defaultRate,
-    shopCount: activeShops.length,
-    productCount: getApprovedProducts().length,
+    shopCount: sellerList.length,
+    productCount,
     isAcceptingApplications: platformSettings.acceptShopApplications,
     isReviewed: platformSettings.reviewNewShops,
     isVendor: demoUser.role === "vendor",
@@ -200,34 +214,29 @@ export function meta() {
   ]
 }
 
-function SellIntro({
-  shopCount,
-  productCount,
-  commissionRate,
-}: {
+type SellIntroProps = {
   shopCount: number
   productCount: number
-  commissionRate: number
-}) {
+}
+
+function SellIntro({ shopCount, productCount }: SellIntroProps) {
   const statList = [
-    { label: "Shops selling", value: String(shopCount) },
-    { label: "Products listed", value: String(productCount) },
-    { label: "Commission per sale", value: `${commissionRate}%` },
+    { label: "Shops selling", value: shopCount },
+    { label: "Products listed", value: productCount },
   ]
 
   return (
-    <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-14">
-      <div className="grid gap-8 lg:grid-cols-2 lg:items-end lg:gap-14">
-        <div>
-          <p className="text-sm font-medium text-primary">Sell on Iqraa Mart</p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-balance md:text-5xl">
-            Open your shop and reach shoppers who love independent makers
+    <section className="mx-auto max-w-7xl px-4 pt-4 md:px-6 md:pt-6">
+      <div className="flex flex-col gap-10 rounded-xl bg-secondary p-8 text-secondary-foreground md:p-16 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-2xl">
+          <h1 className="text-5xl leading-[1.02] font-semibold tracking-tight text-balance text-foreground md:text-6xl">
+            Open your own shop on Iqraa Mart
           </h1>
-          <p className="mt-4 max-w-xl text-base text-muted-foreground md:text-lg">
-            List your products, take orders and get paid, all from one simple
-            dashboard. Applying takes about two minutes.
+          <p className="mt-5 max-w-xl text-base md:text-lg">
+            List your products, take orders and see your earnings from one
+            dashboard.
           </p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
             <a href="#apply" className={cn(buttonVariants(), buttonSizeStyle)}>
               Start your application
               <ArrowRightIcon aria-hidden="true" />
@@ -235,77 +244,74 @@ function SellIntro({
             <Link
               to="/shops"
               className={cn(
-                buttonVariants({ variant: "secondary" }),
+                buttonVariants({ variant: "outline" }),
                 buttonSizeStyle
               )}
             >
-              See shops already selling
+              See who sells here
             </Link>
           </div>
         </div>
 
-        <dl className="grid grid-cols-3 divide-x rounded-lg border bg-card text-card-foreground">
-          {statList.map((stat) => (
-            <div key={stat.label} className="flex flex-col gap-1 p-4 md:p-6">
-              <dt className="text-xs text-muted-foreground md:text-sm">
-                {stat.label}
-              </dt>
-              <dd className="order-first text-2xl font-semibold tracking-tight tabular-nums md:text-3xl">
-                {stat.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        {shopCount > 0 && (
+          <dl className="w-full max-w-xs shrink-0">
+            {statList.map((stat) => (
+              <SummaryRow
+                key={stat.label}
+                label={stat.label}
+                value={String(stat.value)}
+              />
+            ))}
+          </dl>
+        )}
       </div>
     </section>
   )
 }
 
-function SellBenefits({ commissionRate }: { commissionRate: number }) {
-  const benefitList = [
-    {
-      icon: StoreIcon,
-      title: "Your own shop page",
-      description:
-        "Shoppers can browse your full range, read your story and see your ratings in one place.",
-    },
-    {
-      icon: PercentIcon,
-      title: "Pay only when you sell",
-      description: `We take a ${commissionRate}% commission on each sale. Listing products is free.`,
-    },
-    {
-      icon: LayoutDashboardIcon,
-      title: "Everything in one dashboard",
-      description:
-        "Manage products, stock, orders, earnings and payouts without extra tools.",
-    },
-  ]
+const benefitList = [
+  {
+    title: "Your own shop page",
+    description:
+      "Shoppers can browse your full range, read your story and see your ratings in one place.",
+  },
+  {
+    title: "One cart for every shop",
+    description:
+      "Shoppers add your products beside other shops and check out once.",
+  },
+  {
+    title: "Everything in one dashboard",
+    description:
+      "Manage products, stock, orders, earnings and payouts without extra tools.",
+  },
+]
 
+function SellBenefits() {
   return (
     <section
       aria-labelledby="benefits-heading"
-      className="mx-auto max-w-7xl px-4 pt-14 md:pt-20"
+      className="mx-auto max-w-7xl px-4 pt-20 md:px-6 md:pt-28"
     >
       <h2
         id="benefits-heading"
-        className="text-2xl font-semibold tracking-tight"
+        className="text-3xl font-semibold tracking-tight md:text-4xl"
       >
         Why sell with us
       </h2>
-      <ul className="mt-6 grid gap-4 md:grid-cols-3">
+      <dl className="mt-6 border-t">
         {benefitList.map((benefit) => (
-          <li key={benefit.title} className={cardStyle}>
-            <span className="flex size-10 items-center justify-center rounded-md bg-secondary text-secondary-foreground">
-              <benefit.icon aria-hidden="true" className="size-5" />
-            </span>
-            <h3 className="mt-4 text-base font-semibold">{benefit.title}</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
+          <div
+            key={benefit.title}
+            className="grid gap-1 border-b py-5 md:grid-cols-[1fr_2fr] md:gap-10"
+          >
+            <dt className="text-base font-semibold">{benefit.title}</dt>
+            <dd className="max-w-prose text-base text-muted-foreground">
               {benefit.description}
-            </p>
-          </li>
+            </dd>
+          </div>
         ))}
-      </ul>
+      </dl>
     </section>
   )
 }
@@ -339,9 +345,12 @@ function SellSteps({ isReviewed }: { isReviewed: boolean }) {
   return (
     <section
       aria-labelledby="steps-heading"
-      className="mx-auto max-w-7xl px-4 pt-14 md:pt-20"
+      className="mx-auto max-w-7xl px-4 pt-20 md:px-6 md:pt-28"
     >
-      <h2 id="steps-heading" className="text-2xl font-semibold tracking-tight">
+      <h2
+        id="steps-heading"
+        className="text-3xl font-semibold tracking-tight md:text-4xl"
+      >
         How it works
       </h2>
       <ol className="mt-6 grid gap-6 md:grid-cols-3">
@@ -640,8 +649,8 @@ export default function Sell({ loaderData, actionData }: Route.ComponentProps) {
       <NoticeCard
         title="Applications are paused"
         message="We're not taking new shops right now. Please check back soon."
-        linkLabel="Browse shops"
-        linkTo="/shops"
+        linkLabel="Browse products"
+        linkTo="/shop"
       />
     )
   }
@@ -651,21 +660,20 @@ export default function Sell({ loaderData, actionData }: Route.ComponentProps) {
       <SellIntro
         shopCount={loaderData.shopCount}
         productCount={loaderData.productCount}
-        commissionRate={loaderData.commissionRate}
       />
-      <SellBenefits commissionRate={loaderData.commissionRate} />
+      <SellBenefits />
       <SellSteps isReviewed={loaderData.isReviewed} />
 
       <section
         id="apply"
         aria-labelledby="apply-heading"
-        className="mx-auto max-w-7xl scroll-mt-24 px-4 pt-14 md:pt-20"
+        className="mx-auto max-w-7xl scroll-mt-24 px-4 pt-20 md:pt-28"
       >
         <div className="grid gap-6 lg:grid-cols-3 lg:gap-14">
           <div>
             <h2
               id="apply-heading"
-              className="text-2xl font-semibold tracking-tight"
+              className="text-3xl font-semibold tracking-tight md:text-4xl"
             >
               Apply to sell
             </h2>
@@ -693,7 +701,7 @@ export default function Sell({ loaderData, actionData }: Route.ComponentProps) {
 export function ErrorBoundary() {
   return (
     <div className="mx-auto max-w-3xl px-4 py-14">
-      <h1 className="text-2xl font-semibold tracking-tight">
+      <h1 className="text-3xl font-semibold tracking-tight md:text-4xl">
         We couldn't open this page
       </h1>
       <p className="mt-2 text-muted-foreground">

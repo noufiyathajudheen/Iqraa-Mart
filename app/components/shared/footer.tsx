@@ -1,8 +1,10 @@
 import { Link } from "react-router"
 
-import { categories } from "~/components/shared/header"
+import { toCategoryLinks } from "~/components/shared/header"
 import { Logo } from "~/components/shared/logo"
+import type { ApiCategory } from "~/lib/api/types"
 import type { UserRole } from "~/lib/types"
+import { useAppSelector } from "~/store/store"
 
 const accountLinks = [
   { label: "Sign in", to: "/login" },
@@ -13,6 +15,7 @@ const accountLinks = [
   { label: "Cart", to: "/cart" },
 ]
 
+const signedOutPaths = ["/login", "/register"]
 const customerOnlyPaths = ["/account", "/account/orders"]
 
 const vendorLinks = [
@@ -28,15 +31,13 @@ type FooterColumnProps = {
 function FooterColumn({ title, links }: FooterColumnProps) {
   return (
     <div>
-      <h2 className="mb-3 text-xs font-semibold tracking-wide text-secondary-foreground uppercase">
-        {title}
-      </h2>
+      <h2 className="mb-3 text-sm font-semibold text-foreground">{title}</h2>
       <ul>
         {links.map((link) => (
           <li key={link.to}>
             <Link
               to={link.to}
-              className="flex min-h-11 w-fit items-center rounded-sm text-sm text-foreground/80 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:text-primary md:min-h-8 pointer-fine:hover:text-primary"
+              className="flex min-h-11 w-fit items-center rounded-sm text-sm text-muted-foreground transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:text-foreground md:min-h-8 pointer-fine:hover:text-foreground"
             >
               {link.label}
             </Link>
@@ -47,12 +48,23 @@ function FooterColumn({ title, links }: FooterColumnProps) {
   )
 }
 
-export function Footer({ demoRole }: { demoRole: UserRole }) {
+type FooterProps = {
+  categoryList: ApiCategory[]
+  demoRole: UserRole
+}
+
+export function Footer({ categoryList, demoRole }: FooterProps) {
   const currentYear = new Date().getFullYear()
+  const user = useAppSelector((state) => state.auth.user)
 
   let visibleAccountLinks = accountLinks
+  if (user) {
+    visibleAccountLinks = visibleAccountLinks.filter(
+      (link) => !signedOutPaths.includes(link.to)
+    )
+  }
   if (demoRole !== "customer") {
-    visibleAccountLinks = accountLinks.filter(
+    visibleAccountLinks = visibleAccountLinks.filter(
       (link) => !customerOnlyPaths.includes(link.to)
     )
   }
@@ -65,29 +77,30 @@ export function Footer({ demoRole }: { demoRole: UserRole }) {
   }
 
   return (
-    <footer className="bg-secondary text-foreground">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 md:grid-cols-[2fr_3fr] md:py-14">
-        <div>
-          <Logo />
-          <p className="mt-3 max-w-xs text-sm text-balance text-secondary-foreground">
+    <footer className="dark bg-background text-foreground">
+      <div className="mx-auto max-w-7xl px-4 pt-14 pb-8 md:px-6 md:pt-20">
+        <div className="grid gap-12 md:grid-cols-[2fr_3fr]">
+          <p className="max-w-xs text-2xl font-semibold tracking-tight text-balance md:text-3xl">
             Many independent shops, one place to buy.
           </p>
+          <nav
+            aria-label="Footer"
+            className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-3"
+          >
+            <FooterColumn
+              title="Categories"
+              links={toCategoryLinks(categoryList)}
+            />
+            <FooterColumn title="Your account" links={visibleAccountLinks} />
+            <FooterColumn title="For vendors" links={visibleVendorLinks} />
+          </nav>
         </div>
-
-        <nav
-          aria-label="Footer"
-          className="grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-3"
-        >
-          <FooterColumn title="Categories" links={categories} />
-          <FooterColumn title="Your account" links={visibleAccountLinks} />
-          <FooterColumn title="For vendors" links={visibleVendorLinks} />
-        </nav>
-      </div>
-
-      <div className="border-t border-secondary-foreground/15">
-        <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-4 text-xs text-secondary-foreground md:flex-row md:justify-between">
-          <p>© {currentYear} Iqraa Mart</p>
-          <p>Demo store. Products, shops and prices are sample data.</p>
+        <div className="mt-16 flex flex-col gap-3 border-t pt-6 text-xs text-muted-foreground md:mt-24 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-4">
+            <Logo />
+            <p>© {currentYear}</p>
+          </div>
+          <p>Payments run in Razorpay test mode.</p>
         </div>
       </div>
     </footer>

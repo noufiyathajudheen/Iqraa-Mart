@@ -1,7 +1,10 @@
-import { CalendarIcon, MapPinIcon, PackageIcon, StarIcon } from "lucide-react"
+import { useQuery } from "@tanstack/react-query"
+import { MapPinIcon } from "lucide-react"
 import { data, isRouteErrorResponse, Link } from "react-router"
 
 import { ProductListingView } from "~/components/shared/product-listing"
+import { Rating } from "~/components/shared/rating"
+import { SellerAvatar } from "~/components/shared/seller-avatar"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -11,39 +14,35 @@ import {
   BreadcrumbSeparator,
 } from "~/components/ui/breadcrumb"
 import { buttonVariants } from "~/components/ui/button"
-import { vendorList } from "~/lib/mock-data/vendors"
-import { getApprovedProducts, getProductListing } from "~/lib/products.server"
+import {
+  getProducts,
+  getSeller,
+  productListQuery,
+  readProductFilters,
+  sellerQuery,
+} from "~/lib/api/catalog"
+import { isNotFoundError } from "~/lib/api/client"
 import { buttonSizeStyle } from "~/lib/styles"
 import { cn, formatDate } from "~/lib/utils"
 import type { Route } from "./+types/shop-details"
 
-export function loader({ request, params }: Route.LoaderArgs) {
-  const vendor = vendorList.find(
-    (item) => item.slug === params.slug && item.status === "active"
-  )
-  if (!vendor) {
-    throw data("Shop not found", { status: 404 })
+async function loadSeller(storeSlug: string) {
+  try {
+    return await getSeller(storeSlug)
+  } catch (error) {
+    if (isNotFoundError(error)) {
+      throw data("Shop not found", { status: 404 })
+    }
+    throw error
   }
+}
 
-  const vendorProducts = getApprovedProducts().filter(
-    (product) => product.vendorId === vendor.id
-  )
-
-  const url = new URL(request.url)
-  const listing = getProductListing(url.searchParams, { vendorId: vendor.id })
-
-  return {
-    shop: {
-      name: vendor.name,
-      slug: vendor.slug,
-      description: vendor.description,
-      location: vendor.location,
-      rating: vendor.rating,
-      joinedOn: vendor.joinedOn,
-      productCount: vendorProducts.length,
-    },
-    listing,
-  }
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const seller = await loadSeller(params.slug)
+  const filters = readProductFilters(new URL(request.url).searchParams)
+  filters.sellerList = [seller.store_slug]
+  const productPage = await getProducts(filters)
+  return { seller, filters, productPage }
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -51,104 +50,25 @@ export function meta({ loaderData }: Route.MetaArgs) {
     return [{ title: "Shop not found | Iqraa Mart" }]
   }
   return [
-    { title: `${loaderData.shop.name} | Iqraa Mart` },
-    { name: "description", content: loaderData.shop.description },
+    { title: `${loaderData.seller.store_name} | Iqraa Mart` },
+    { name: "description", content: loaderData.seller.description },
   ]
 }
 
-const metaItemStyle = "flex items-center gap-1.5 text-muted-foreground"
-
-type ShopHeaderProps = {
-  shop: {
-    name: string
-    description: string
-    location: string
-    rating: number
-    joinedOn: string
-    productCount: number
-  }
-}
-
-function ShopHeader({ shop }: ShopHeaderProps) {
-  const productWord = shop.productCount === 1 ? "product" : "products"
-  const initial = shop.name.charAt(0).toUpperCase()
-
-  return (
-    <section className="dark mt-4 flex flex-col gap-4 rounded-lg border bg-background p-5 text-foreground sm:flex-row sm:items-center sm:gap-6 md:p-8">
-      <div
-        aria-hidden="true"
-        className="flex size-16 shrink-0 items-center justify-center rounded-md bg-primary text-2xl font-semibold text-primary-foreground md:size-20 md:text-3xl"
-      >
-        {initial}
-      </div>
-      <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance md:text-4xl">
-          {shop.name}
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-muted-foreground">
-          {shop.description}
-        </p>
-        <dl className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <div>
-            <dt className="sr-only">Rating</dt>
-            <dd className="flex items-center gap-1.5 font-medium tabular-nums">
-              <StarIcon
-                aria-hidden="true"
-                className="size-4 fill-accent text-accent"
-              />
-              {shop.rating.toFixed(1)}
-              <span className="sr-only"> out of 5</span>
-            </dd>
-          </div>
-          <div>
-            <dt className="sr-only">Location</dt>
-            <dd className={metaItemStyle}>
-              <MapPinIcon aria-hidden="true" className="size-4" />
-              {shop.location}
-            </dd>
-          </div>
-          <div>
-            <dt className="sr-only">Products</dt>
-            <dd className={cn(metaItemStyle, "tabular-nums")}>
-              <PackageIcon aria-hidden="true" className="size-4" />
-              {shop.productCount} {productWord}
-            </dd>
-          </div>
-          <div>
-            <dt className="sr-only">Selling since</dt>
-            <dd className={metaItemStyle}>
-              <CalendarIcon aria-hidden="true" className="size-4" />
-              Since {formatDate(shop.joinedOn)}
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </section>
-  )
-}
-
-function EmptyShop() {
-  return (
-    <div className="border border-dashed px-6 py-12 text-center">
-      <h2 className="text-lg font-medium">No products yet</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        This shop hasn't listed anything. Check back soon.
-      </p>
-      <Link
-        to="/shop"
-        className={cn(buttonVariants(), buttonSizeStyle, "mt-5")}
-      >
-        Browse all products
-      </Link>
-    </div>
-  )
-}
-
 export default function ShopDetails({ loaderData }: Route.ComponentProps) {
-  const { shop, listing } = loaderData
+  const { filters } = loaderData
+  const sellerResult = useQuery({
+    ...sellerQuery(loaderData.seller.store_slug),
+    initialData: loaderData.seller,
+  })
+  const productResult = useQuery({
+    ...productListQuery(filters),
+    initialData: loaderData.productPage,
+  })
+  const seller = sellerResult.data
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 md:py-10">
+    <div className="mx-auto max-w-7xl px-4 py-8 md:px-6 md:py-12">
       <Breadcrumb>
         <BreadcrumbList>
           <BreadcrumbItem>
@@ -160,21 +80,67 @@ export default function ShopDetails({ loaderData }: Route.ComponentProps) {
           </BreadcrumbItem>
           <BreadcrumbSeparator />
           <BreadcrumbItem>
-            <BreadcrumbPage>{shop.name}</BreadcrumbPage>
+            <BreadcrumbPage>{seller.store_name}</BreadcrumbPage>
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
 
-      <ShopHeader shop={shop} />
+      <section className="mt-6 overflow-hidden rounded-xl bg-muted">
+        {seller.banner && (
+          <img
+            src={seller.banner}
+            alt=""
+            className="h-40 w-full object-cover md:h-72"
+          />
+        )}
+        <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-center md:p-10">
+          <SellerAvatar
+            storeName={seller.store_name}
+            logo={seller.logo ?? null}
+            className="size-20 bg-card"
+          />
+          <div className="min-w-0">
+            <h1 className="text-4xl font-semibold tracking-tight text-balance md:text-5xl">
+              {seller.store_name}
+            </h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+              {seller.rating !== null && seller.rating > 0 && (
+                <Rating rating={seller.rating} className="text-sm" />
+              )}
+              {seller.location && (
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <MapPinIcon aria-hidden="true" className="size-4 shrink-0" />
+                  {seller.location}
+                </p>
+              )}
+              <p className="text-sm text-muted-foreground tabular-nums">
+                {seller.product_count}{" "}
+                {seller.product_count === 1 ? "product" : "products"}
+              </p>
+              {seller.joined_at && (
+                <p className="text-sm text-muted-foreground">
+                  Selling since {formatDate(seller.joined_at)}
+                </p>
+              )}
+            </div>
+            {seller.description && (
+              <p className="mt-3 max-w-prose text-sm text-muted-foreground">
+                {seller.description}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
 
-      <h2 className="mt-10 mb-6 text-xl font-semibold tracking-tight md:mt-14">
-        Products from {shop.name}
-      </h2>
-      {shop.productCount === 0 ? (
-        <EmptyShop />
-      ) : (
-        <ProductListingView listing={listing} showCategoryFilter />
-      )}
+      <div className="mt-12 md:mt-16">
+        <h2 className="sr-only">Products from {seller.store_name}</h2>
+        <ProductListingView
+          productPage={productResult.data}
+          page={filters.page}
+          brandChoices={[]}
+          hideShopFilter
+        />
+      </div>
     </div>
   )
 }
@@ -189,14 +155,14 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       </h1>
       <p className="mt-2 text-muted-foreground">
         {isNotFound
-          ? "This shop doesn't exist or isn't open right now."
+          ? "This shop may have closed, or the link is wrong."
           : "Please refresh the page or try again later."}
       </p>
       <Link
         to="/shops"
         className={cn(buttonVariants(), buttonSizeStyle, "mt-6")}
       >
-        See all shops
+        Browse all shops
       </Link>
     </div>
   )

@@ -1,16 +1,33 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { CircleAlertIcon, EyeIcon, EyeOffIcon } from "lucide-react"
 import { useState } from "react"
-import { data, Form, Link, redirect, useNavigation } from "react-router"
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  useNavigate,
+  useNavigation,
+  useSearchParams,
+} from "react-router"
 
 import { Button, buttonVariants } from "~/components/ui/button"
 import { Field, FieldGroup, FieldLabel } from "~/components/ui/field"
 import { Input } from "~/components/ui/input"
+import { toast } from "~/components/ui/toast"
+import { login } from "~/lib/api/auth"
+import { getErrorMessage } from "~/lib/api/client"
 import { demoUserList } from "~/lib/mock-data/users"
 import { commitShopperSession, getShopperSession } from "~/lib/session.server"
 import { buttonSizeStyle } from "~/lib/styles"
-import type { User } from "~/lib/types"
 import { cn } from "~/lib/utils"
+import { signedIn, toAuthUser } from "~/store/auth-slice"
+import { useAppDispatch } from "~/store/store"
 import type { Route } from "./+types/login"
+
+const dashboardUserList = demoUserList.filter(
+  (user) => user.role !== "customer"
+)
 
 const homePageByRole = {
   customer: "/",
@@ -18,54 +35,17 @@ const homePageByRole = {
   admin: "/admin/dashboard",
 }
 
-function getDemoPassword() {
-  return process.env.DEMO_PASSWORD ?? "demo1234"
-}
-
 export async function action({ request }: Route.ActionArgs) {
   const formData = await request.formData()
-  const email = String(formData.get("email") ?? "")
-    .trim()
-    .toLowerCase()
-  const password = String(formData.get("password") ?? "")
   const demoEmail = String(formData.get("demoEmail") ?? "")
-
-  if (demoEmail !== "") {
-    const demoUser = demoUserList.find((user) => user.email === demoEmail)
-    if (!demoUser) {
-      return data(
-        { email, error: "That demo account doesn't exist." },
-        { status: 400 }
-      )
-    }
-    return signIn(request, demoUser)
+  const demoUser = dashboardUserList.find((user) => user.email === demoEmail)
+  if (!demoUser) {
+    return data({ error: "That demo account doesn't exist." }, { status: 400 })
   }
 
-  if (email === "" || password === "") {
-    return data(
-      { email, error: "Enter your email and password." },
-      { status: 400 }
-    )
-  }
-
-  const user = demoUserList.find((demoUser) => demoUser.email === email)
-  if (!user || password !== getDemoPassword()) {
-    return data(
-      { email, error: "That email and password don't match an account." },
-      { status: 400 }
-    )
-  }
-
-  return signIn(request, user)
-}
-
-async function signIn(request: Request, user: User) {
   const session = await getShopperSession(request)
-  session.set("demoRole", user.role)
-  session.unset("profileDetails")
-  session.unset("savedAddresses")
-
-  return redirect(homePageByRole[user.role], {
+  session.set("demoRole", demoUser.role)
+  return redirect(homePageByRole[demoUser.role], {
     headers: { "Set-Cookie": await commitShopperSession(session) },
   })
 }
@@ -80,14 +60,30 @@ export function meta() {
   ]
 }
 
+function getSafeRedirect(searchParams: URLSearchParams) {
+  const redirectTo = searchParams.get("redirectTo") ?? "/"
+  if (!redirectTo.startsWith("/") || redirectTo.startsWith("//")) {
+    return "/"
+  }
+  return redirectTo
+}
+
 function PasswordField({ hasError }: { hasError: boolean }) {
   const [isVisible, setIsVisible] = useState(false)
 
   return (
     <Field data-invalid={hasError ? true : undefined}>
-      <FieldLabel htmlFor="login-password" className="text-sm">
-        Password
-      </FieldLabel>
+      <div className="flex items-center justify-between gap-3">
+        <FieldLabel htmlFor="login-password" className="text-sm">
+          Password
+        </FieldLabel>
+        <Link
+          to="/forgot-password"
+          className="rounded-xs text-sm font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Forgot password?
+        </Link>
+      </div>
       <div className="relative">
         <Input
           id="login-password"
@@ -97,7 +93,7 @@ function PasswordField({ hasError }: { hasError: boolean }) {
           required
           aria-invalid={hasError ? true : undefined}
           aria-describedby={hasError ? "login-error" : undefined}
-          className="h-11 pr-12 pl-3 text-base md:text-sm"
+          className="h-12 bg-card pr-12 pl-4 text-base md:text-sm"
         />
         <button
           type="button"
@@ -116,17 +112,54 @@ function PasswordField({ hasError }: { hasError: boolean }) {
   )
 }
 
-function LoginForm({ email, error }: { email: string; error: string | null }) {
-  const navigation = useNavigation()
-  const isSigningIn =
-    navigation.formData !== undefined && !navigation.formData.has("demoEmail")
-  const hasError = error !== null
+function LoginForm() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const dispatch = useAppDispatch()
+  const queryClient = useQueryClient()
+  const [formError, setFormError] = useState("")
+
+  const loginMutation = useMutation({
+    mutationFn: login,
+    onSuccess(response) {
+      dispatch(signedIn(toAuthUser(response.user)))
+      queryClient.invalidateQueries({ queryKey: ["cart"] })
+      queryClient.invalidateQueries({ queryKey: ["wishlist"] })
+      toast.add({
+        title: `Welcome back, ${response.user.full_name.split(" ")[0]}`,
+        type: "success",
+      })
+      navigate(getSafeRedirect(searchParams))
+    },
+  })
+
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const formData = new FormData(event.currentTarget)
+    const email = String(formData.get("email") ?? "")
+      .trim()
+      .toLowerCase()
+    const password = String(formData.get("password") ?? "")
+
+    if (email === "" || password === "") {
+      setFormError("Enter your email and password.")
+      return
+    }
+    setFormError("")
+    loginMutation.mutate({ email, password })
+  }
+
+  let error = formError
+  if (error === "" && loginMutation.isError) {
+    error = getErrorMessage(loginMutation.error)
+  }
+  const hasError = error !== ""
 
   return (
-    <Form
-      method="post"
+    <form
+      onSubmit={handleSubmit}
       noValidate
-      className="mt-6 rounded-lg border bg-card p-5 text-card-foreground md:mt-8 md:p-8"
+      className="mt-6 rounded-xl bg-muted p-6 md:mt-10 md:p-10"
     >
       {hasError && (
         <p
@@ -149,34 +182,33 @@ function LoginForm({ email, error }: { email: string; error: string | null }) {
             name="email"
             type="email"
             inputMode="email"
-            defaultValue={email}
             autoComplete="email"
             required
             aria-invalid={hasError ? true : undefined}
             aria-describedby={hasError ? "login-error" : undefined}
-            className="h-11 px-3 text-base md:text-sm"
+            className="h-12 bg-card px-4 text-base md:text-sm"
           />
         </Field>
         <PasswordField hasError={hasError} />
         <Button
           type="submit"
-          disabled={isSigningIn}
-          className={cn(buttonSizeStyle, "w-full")}
+          disabled={loginMutation.isPending}
+          className={cn(buttonSizeStyle, "h-12 w-full")}
         >
-          {isSigningIn ? "Signing in..." : "Sign in"}
+          {loginMutation.isPending ? "Signing in..." : "Sign in"}
         </Button>
       </FieldGroup>
 
       <p className="mt-6 border-t pt-6 text-center text-sm text-muted-foreground">
         New to Iqraa Mart?{" "}
         <Link
-          to="/register"
+          to={`/register?${searchParams.toString()}`}
           className="rounded-xs font-medium text-primary underline-offset-4 hover:underline"
         >
           Create an account
         </Link>
       </p>
-    </Form>
+    </form>
   )
 }
 
@@ -186,7 +218,7 @@ const roleNameByRole = {
   admin: "Admin",
 }
 
-function DemoAccounts() {
+function DemoDashboards({ error }: { error: string | null }) {
   const navigation = useNavigation()
   const signingInEmail = navigation.formData
     ? navigation.formData.get("demoEmail")
@@ -195,16 +227,22 @@ function DemoAccounts() {
   return (
     <section
       aria-labelledby="demo-accounts-heading"
-      className="mt-4 rounded-lg border bg-card p-5 text-card-foreground md:p-6"
+      className="mt-4 rounded-xl border p-6"
     >
       <h2 id="demo-accounts-heading" className="text-base font-semibold">
-        Demo accounts
+        Demo dashboards
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Sign in with one click to try each part of the store.
+        The vendor and admin dashboards still use sample data. Open one with a
+        single click.
       </p>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <ul className="mt-4 divide-y">
-        {demoUserList.map((user) => (
+        {dashboardUserList.map((user) => (
           <li key={user.id} className="flex items-center gap-3 py-3">
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">
@@ -225,7 +263,7 @@ function DemoAccounts() {
                 disabled={signingInEmail !== null}
                 className={buttonSizeStyle}
               >
-                {signingInEmail === user.email ? "Signing in..." : "Sign in"}
+                {signingInEmail === user.email ? "Opening..." : "Open"}
               </Button>
             </Form>
           </li>
@@ -236,23 +274,16 @@ function DemoAccounts() {
 }
 
 export default function Login({ actionData }: Route.ComponentProps) {
-  let email = ""
-  let error: string | null = null
-  if (actionData) {
-    email = actionData.email
-    error = actionData.error
-  }
-
   return (
-    <div className="mx-auto w-full max-w-lg px-4 py-8 md:py-14">
-      <h1 className="text-2xl font-semibold tracking-tight text-balance md:text-3xl">
+    <div className="mx-auto w-full max-w-lg px-4 py-10 md:py-20">
+      <h1 className="text-4xl font-semibold tracking-tight text-balance md:text-5xl">
         Sign in
       </h1>
-      <p className="mt-1.5 text-base text-muted-foreground">
+      <p className="mt-3 text-base text-muted-foreground md:text-lg">
         Welcome back. Pick up where you left off.
       </p>
-      <LoginForm email={email} error={error} />
-      <DemoAccounts />
+      <LoginForm />
+      <DemoDashboards error={actionData ? actionData.error : null} />
     </div>
   )
 }
