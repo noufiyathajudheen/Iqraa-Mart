@@ -8,14 +8,39 @@ import {
   useRouteLoaderData,
 } from "react-router"
 
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from "@tanstack/react-query"
+import { useState } from "react"
+import { Provider } from "react-redux"
+
 import { Toaster } from "~/components/ui/toast"
+import { isSignInError } from "~/lib/api/client"
+import { getProfile } from "~/lib/api/customer"
+import { signedOut, toAuthUser } from "~/store/auth-slice"
+import { createStore } from "~/store/store"
 import type { Route } from "./+types/root"
 import "./app.css"
 
-export function loader({ request }: Route.LoaderArgs) {
+async function loadSignedInUser(cookieHeader: string) {
+  if (!cookieHeader.includes("sessionid=")) {
+    return null
+  }
+  try {
+    const profile = await getProfile(cookieHeader)
+    return toAuthUser(profile)
+  } catch {
+    return null
+  }
+}
+
+export async function loader({ request }: Route.LoaderArgs) {
   const cookieHeader = request.headers.get("Cookie") ?? ""
   const isDark = cookieHeader.includes("theme=dark")
-  return { theme: isDark ? "dark" : "light" }
+  const user = await loadSignedInUser(cookieHeader)
+  return { theme: isDark ? "dark" : "light", user }
 }
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -39,11 +64,32 @@ export function Layout({ children }: { children: React.ReactNode }) {
   )
 }
 
-export default function App() {
+export default function App({ loaderData }: Route.ComponentProps) {
+  const [store] = useState(() => createStore(loaderData.user))
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { staleTime: 60 * 1000, retry: false },
+        },
+        queryCache: new QueryCache({
+          onError(error) {
+            if (isSignInError(error)) {
+              store.dispatch(signedOut())
+            }
+          },
+        }),
+      })
+  )
+
   return (
-    <Toaster>
-      <Outlet />
-    </Toaster>
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>
+        <Toaster>
+          <Outlet />
+        </Toaster>
+      </QueryClientProvider>
+    </Provider>
   )
 }
 
