@@ -1,6 +1,6 @@
 ---
 name: Marketplace
-description: A multi-vendor marketplace set like a well-printed receipt.
+description: A curated marketplace storefront, with receipt-style vendor and admin dashboards on the same palette.
 colors:
   ledger-green: "oklch(0.5128 0.11 163.5649)"
   ledger-green-foreground: "oklch(1 0 0)"
@@ -115,21 +115,28 @@ components:
 
 ## Overview
 
-**Creative North Star: "The Itemised Receipt"**
+There are two surfaces on one palette.
 
-The marketplace reads like a well-printed receipt. Wherever money is summed (cart, checkout, order details, vendor earnings, admin payouts) it is set as a label, a dotted leader and a right-aligned tabular figure on a flat sheet, closed by a soft rule and a bold total. The same grammar runs through the storefront and both dashboards, so a shopper's order and a vendor's payout are read the same way.
+**Storefront, "The Gallery" (current).** A curated shop in the register of Apple Store, COS and Aesop: large product photos, generous white space, few words and quiet controls. It follows the category convention on purpose and earns its place through finish. Inter, the green and amber palette and both modes are fixed.
 
-Surfaces are flat. Near-white paper (light) or near-black ink (dark) carries white or ink-black sheets edged by faint hairlines; depth comes from space and quiet rules, not shadows. Product grids are open: images and text sit directly on the paper with generous gaps, with no lines between cells. Corners are small and controlled (6px at most on surfaces). Colour is rationed: green for what can be acted on or has gone through, amber for offers and ratings, red for errors and voided lines. Nothing silently vanishes: cancelled, refunded and failed lines strike through and carry a tilted void stamp.
+**Vendor and admin, "The Itemised Receipt".** Dense, flat dashboards that keep the receipt grammar described from Colors onwards. Where the sections below speak of the store header, product cell, hero mosaic, storefront receipts, checkout steps or storefront corners, the Storefront section replaces them.
 
-Density is moderate to high. One small metadata size, ranked by weight and colour, does most of the supporting work; Inter is the only face. The system refuses the category default of soft-shadowed rounded cards floating on a grey ground.
+### Storefront
 
-**Key Characteristics:**
-- Label, dotted leader, right-aligned tabular figure for every summed amount.
-- Flat sheets on paper or ink, edged by faint hairlines; shadows only on floating overlays.
-- Lines are quiet: no ink rules; space separates sections.
-- Green for action and completion, amber for offers and ratings, red for errors and voids.
-- One face (Inter), tabular figures for all money and counts.
-- Light and dark pushed to the extremes, toggled by a cookie.
+- **Scope:** `data-storefront` on the store layout sets `--radius` to 12px, `--control-radius` to a full pill and `--control-padding` to 20px. Dashboards keep 6px, 4px and 16px.
+- **Type:** Inter only. Home headline 48 to 72px, page titles 36 to 48px, section titles 30 to 36px, all weight 600 with tight tracking. Body 16px, controls 14px. No uppercase labels.
+- **Space:** 1280px container, 16px gutters (24px from md). Sections sit 80px apart on phones and 128px on desktop.
+- **Photos:** rounded 16px tiles on the muted ground. Light mode multiplies the photo so white product backgrounds blend in.
+- **Panels:** quiet areas are muted fills without borders; pale mint is kept for the sell panel, chosen options and applied coupons. Hairlines divide lists. Nothing in the page flow has a shadow.
+- **Promo bar:** a slim ink band above the header, in both modes. One live coupon at a time with arrows, an amber code pill that copies, and a close button remembered for the visit. It scrolls away and stays off checkout, payment and confirmation pages.
+- **Header:** one white 64 to 72px row: logo, nav, search pill, icon actions. Search opens a panel from the top (full screen below lg): a 64px pill field, product photos and shops that update while typing (newest products before that), and a quiet column of categories and recent searches. A category opens its page, or searches there when text is typed.
+- **Home:** headline and actions, then a full-bleed product strip led by the biggest real saving, category tiles, product rows only when four unseen products exist, coupons as hairline rows, shops, sell panel.
+- **Product cell:** square photo, amber saving pill, heart, then name, shop, price and rating. No button.
+- **Product page:** large photo with thumbnails below; buying column with pill options and stacked 56px buttons.
+- **Cart and checkout:** open hairline lists and numbered sections on the left, one muted summary panel on the right (`Summary`, `SummaryRow`, `SummaryTotal`).
+- **Account:** pill tabs above the content; the current tab is ink.
+- **Footer:** an ink band in both modes.
+- **Empty and error states:** muted 16px panels, never dashed boxes.
 
 ## Colors
 
@@ -261,7 +268,7 @@ The single place money is summed. A square-cornered sheet with a hairline border
 Struck lines (cancelled, refunded, failed) keep their place in a list or receipt, turn muted and get a line-through, followed by a small red outlined stamp: 12px uppercase weight 600, 2px corners, rotated 3 degrees.
 
 ### Product Cell
-An open cell with no border, fill or padding. A square image with 4px corners on a wash ground, offer tag top-left, wishlist button top-right. Below: the name (14 to 16px, weight 500, two lines max), a muted metadata line (shop, amber star, rating, review count), the price (18px weight 600, struck old price beside it in muted 14px), and a full-width 44px Add to cart button pinned to the bottom. The whole cell is the link; keyboard focus draws a 2px ring 4px outside the cell. The image eases up to 103 percent on pointer hover over 700ms, and holds still under reduced motion.
+An open cell with no border, fill, padding or button. A square photo with 6px corners on a wash ground; in light mode the photo multiplies onto the wash so white product backgrounds blend in. The amber saving tag ("10% off") sits top-left and the wishlist button top-right. Below: the name (14 to 16px, weight 500, two lines max), the shop in muted 12px, the price (16 to 18px, weight 600, struck old price beside it in muted 14px) and the rating when reviews exist. The whole cell is the link; hover underlines the name, keyboard focus draws a 2px ring 4px outside the cell. The photo eases up to 104 percent on pointer hover over 700ms, and holds still under reduced motion.
 
 ### Stat Strip
 Dashboard and summary figures sit in a row divided by hairlines, each with a hairline top: a label-style caption, a 24 to 30px weight 600 tabular value, and a muted 14px note.
