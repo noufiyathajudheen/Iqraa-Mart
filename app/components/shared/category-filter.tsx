@@ -8,7 +8,7 @@ import { cn } from "~/lib/utils"
 const chipStyle = cn(
   buttonVariants({ variant: "outline" }),
   buttonSizeStyle,
-  "h-10 rounded-md aria-[current=page]:border-primary aria-[current=page]:bg-primary aria-[current=page]:text-primary-foreground"
+  "aria-[current=page]:border-foreground aria-[current=page]:bg-foreground aria-[current=page]:text-background"
 )
 
 type CategoryFilterProps = {
@@ -26,8 +26,8 @@ export function CategoryFilter({
 }: CategoryFilterProps) {
   return (
     <nav aria-label={label}>
-      <ul className="flex flex-wrap gap-2">
-        <li>
+      <ul className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+        <li className="shrink-0">
           <Link
             to={pagePath}
             preventScrollReset
@@ -38,7 +38,7 @@ export function CategoryFilter({
           </Link>
         </li>
         {categories.map((category) => (
-          <li key={category.slug}>
+          <li key={category.slug} className="shrink-0">
             <Link
               to={`${pagePath}?category=${category.slug}`}
               preventScrollReset

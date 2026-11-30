@@ -4,6 +4,7 @@ type PageHeaderProps = {
   title: React.ReactNode
   description?: React.ReactNode
   children?: React.ReactNode
+  isLarge?: boolean
   className?: string
 }
 
@@ -11,6 +12,7 @@ export function PageHeader({
   title,
   description,
   children,
+  isLarge = false,
   className,
 }: PageHeaderProps) {
   return (
@@ -21,11 +23,23 @@ export function PageHeader({
       )}
     >
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight text-balance wrap-break-word md:text-3xl">
+        <h1
+          className={cn(
+            "font-semibold tracking-tight text-balance wrap-break-word",
+            isLarge ? "text-4xl md:text-5xl" : "text-2xl md:text-3xl"
+          )}
+        >
           {title}
         </h1>
         {description && (
-          <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground md:text-base">
+          <p
+            className={cn(
+              "max-w-2xl text-muted-foreground",
+              isLarge
+                ? "mt-3 text-base md:text-lg"
+                : "mt-1.5 text-sm md:text-base"
+            )}
+          >
             {description}
           </p>
         )}

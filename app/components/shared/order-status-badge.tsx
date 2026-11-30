@@ -35,3 +35,37 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
     </Badge>
   )
 }
+
+function toReadableStatus(status: string) {
+  const words = status.toLowerCase().split("_")
+  const sentence = words.join(" ")
+  return sentence.charAt(0).toUpperCase() + sentence.slice(1)
+}
+
+export function ApiStatusBadge({ status }: { status: string }) {
+  const lowerStatus = status.toLowerCase()
+  const label = toReadableStatus(status)
+
+  if (lowerStatus.includes("cancel") || lowerStatus.includes("fail")) {
+    return (
+      <Badge variant="destructive" className={badgeSizeStyle}>
+        {label}
+      </Badge>
+    )
+  }
+  if (lowerStatus === "delivered" || lowerStatus === "paid") {
+    return <Badge className={badgeSizeStyle}>{label}</Badge>
+  }
+  if (lowerStatus.includes("pending")) {
+    return (
+      <Badge className={cn(badgeSizeStyle, "bg-accent text-accent-foreground")}>
+        {label}
+      </Badge>
+    )
+  }
+  return (
+    <Badge variant="secondary" className={badgeSizeStyle}>
+      {label}
+    </Badge>
+  )
+}

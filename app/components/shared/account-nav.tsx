@@ -1,5 +1,4 @@
 import {
-  ChevronRightIcon,
   HeartIcon,
   MapPinIcon,
   ShoppingBagIcon,
@@ -31,17 +30,13 @@ function AccountNavLink({
         to={to}
         aria-current={isActive ? "page" : undefined}
         className={cn(
-          "flex h-12 items-center gap-3 border-b-2 border-transparent px-4 text-sm font-medium whitespace-nowrap transition-colors hover:bg-muted md:border-b-0",
+          "flex h-11 items-center gap-2.5 rounded-full bg-muted px-5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-fine:hover:bg-secondary",
           isActive &&
-            "border-primary bg-secondary text-secondary-foreground hover:bg-secondary"
+            "bg-foreground text-background pointer-fine:hover:bg-foreground"
         )}
       >
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         <span className="flex-1">{label}</span>
-        <ChevronRightIcon
-          aria-hidden="true"
-          className="hidden size-4 text-muted-foreground md:block"
-        />
       </Link>
     </li>
   )
@@ -49,11 +44,8 @@ function AccountNavLink({
 
 export function AccountNav({ activePage }: { activePage: AccountPage }) {
   return (
-    <nav
-      aria-label="My account"
-      className="overflow-hidden rounded-md border bg-card text-card-foreground"
-    >
-      <ul className="flex overflow-x-auto md:flex-col md:divide-y">
+    <nav aria-label="My account" className="min-w-0">
+      <ul className="-mx-4 flex [scrollbar-width:none] gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
         <AccountNavLink
           to="/account"
           label="My profile"
