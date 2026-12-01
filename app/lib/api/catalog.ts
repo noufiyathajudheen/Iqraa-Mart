@@ -169,13 +169,6 @@ export function productQuery(slug: string) {
   })
 }
 
-export function relatedProductsQuery(slug: string) {
-  return queryOptions({
-    queryKey: ["product", slug, "related"],
-    queryFn: () => getRelatedProducts(slug),
-  })
-}
-
 export function productReviewsQuery(slug: string, page = 1) {
   return queryOptions({
     queryKey: ["product", slug, "reviews", page],
@@ -187,13 +180,6 @@ export const categoryListQuery = queryOptions({
   queryKey: ["categories"],
   queryFn: getCategories,
 })
-
-export function categoryQuery(slug: string) {
-  return queryOptions({
-    queryKey: ["category", slug],
-    queryFn: () => getCategory(slug),
-  })
-}
 
 export const brandListQuery = queryOptions({
   queryKey: ["brands"],
